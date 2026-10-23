@@ -1,0 +1,426 @@
+// Pixel-art sprites drawn in code, character skins, and the destroyed-city backgrounds.
+
+// Shared world layout: the canvas size and where characters may walk.
+const WORLD = { W: 960, H: 540, GROUND_Y: 130, x0: 24, x1: 936, y0: 152, y1: 516 };
+
+const Art = (() => {
+  const OUTLINE = '#1d1b26';
+
+  // '.' is transparent and 'k' is the outline; other letters come from a palette.
+  const SPRITES = {
+    player: [
+      '....kkkkkkkk....',
+      '...khhhhhhhhk...',
+      '...khhhhhhhhk...',
+      '...kssssssssk...',
+      '...kskssssksk...',
+      '...kssssssssk...',
+      '...kssskksssk...',
+      '....kkkkkkkk....',
+      '..kbbbbbbbbbbk..',
+      '.ksbbbbbbbbbbsk.',
+      '.ksbbbbbbbbbbsk.',
+      '..kcccccccccck..',
+      '...kppppppppk...',
+      '...kpppkkpppk...',
+      '...kwwwkkwwwk...',
+      '...kkkkkkkkkk...',
+    ],
+    zombie: [
+      '....kkkkkkkk....',
+      '...kggggggggk...',
+      '...kgggdggggk...',
+      '...kggggggdgk...',
+      '...kgekggekgk...',
+      '...kggggggggk...',
+      '...kggkkkkggk...',
+      '....kkkkkkkk....',
+      '.kggkttttttkggk.',
+      '.kggkttdtttkggk.',
+      '..kkktttttdkkk..',
+      '....kttttttk....',
+      '....kppppppk....',
+      '....kppkkppk....',
+      '...kppk..kppk...',
+      '...kkkk..kkkk...',
+    ],
+    skeleton: [
+      '.....kkkkkk.....',
+      '....kooooook....',
+      '...kooooooook...',
+      '...kokkookkok...',
+      '...kokkookkok...',
+      '...koookkoook...',
+      '....kokokokk....',
+      '.....kkkkkk.....',
+      '....kokkkkok....',
+      '...ookoooookoo..',
+      '...o.kkkkkk.o...',
+      '.....kooook.....',
+      '.....ko..ok.....',
+      '.....ko..ok.....',
+      '.....ko..ok.....',
+      '....kkk..kkk....',
+    ],
+    boss: [
+      '...y.y.yy.y.y...',
+      '...yyyyyyyyyy...',
+      '...yyryyyyryy...',
+      '..kggggggggggk..',
+      '..kgekggggekgk..',
+      '..kggggggggggk..',
+      '..kggkkkkkkggk..',
+      '..kggkwkwkwggk..',
+      '.kkkkkkkkkkkkkk.',
+      'kggkttttttttkggk',
+      'kggkttyttyttkggk',
+      'kggkttttttttkggk',
+      '.kkkttttttttkkk.',
+      '...kppppppppk...',
+      '...kpppkkpppk...',
+      '...kkkkkkkkkk...',
+    ],
+  };
+
+  // 8x8 icons. Blades point up-right, so a 45 degree turn lines them up with a direction.
+  const ICONS = {
+    wand: [
+      '......y.',
+      '.....yfy',
+      '......f.',
+      '.....h..',
+      '....h...',
+      '...h....',
+      '..h.....',
+      '.h......',
+    ],
+    sword: [
+      '......mm',
+      '.....mmm',
+      '....mmm.',
+      '...mmm..',
+      'w.mmm...',
+      '.wmm....',
+      '.hw.....',
+      'h..w....',
+    ],
+    mace: [
+      '.....m..',
+      '....mmm.',
+      '...mmmmm',
+      '....mmm.',
+      '...h.m..',
+      '..h.....',
+      '.h......',
+      'h.......',
+    ],
+    spear: [
+      '......mm',
+      '.....mmm',
+      '......m.',
+      '.....h..',
+      '....h...',
+      '...h....',
+      '..h.....',
+      '.h......',
+    ],
+    bow: [
+      '..sh....',
+      '..s.h...',
+      '..s..h..',
+      '..s..h..',
+      '..s..h..',
+      '..s..h..',
+      '..s.h...',
+      '..sh....',
+    ],
+    heart: [
+      '.rr..rr.',
+      'rwwrrrrr',
+      'rwrrrrrr',
+      'rrrrrrrr',
+      '.rrrrrr.',
+      '..rrrr..',
+      '...rr...',
+      '........',
+    ],
+    armor: [
+      '.kkkkkk.',
+      'kbwwbbbk',
+      'kbwbbbbk',
+      'kbbbbbbk',
+      'kbbbbbbk',
+      '.kbbbbk.',
+      '..kbbk..',
+      '...kk...',
+    ],
+  };
+
+  // Skins are cosmetic only: h helmet, s skin, b shirt, c belt, p pants, w boots.
+  const SKINS = [
+    { name: 'Blaze', colors: { h: '#e8372c', s: '#f6c79a', b: '#ff8a1f', c: '#6b3410', p: '#2f4b9a', w: '#3a2414' } },
+    { name: 'Tide', colors: { h: '#1f6fe0', s: '#c98d5e', b: '#2fd0e8', c: '#173a7a', p: '#273050', w: '#151a2e' } },
+    { name: 'Moss', colors: { h: '#2f9e3c', s: '#8a5a3c', b: '#9be15d', c: '#355e1e', p: '#5a3d22', w: '#2b1d10' } },
+    { name: 'Spark', colors: { h: '#ffd23f', s: '#f1b98b', b: '#a14fe8', c: '#ffd23f', p: '#3b2470', w: '#1e1236' } },
+  ];
+
+  const ZOMBIE = { g: '#6fcf5a', d: '#4c9a3e', e: '#fff36b', t: '#8a5cc4', p: '#4a5a8a' };
+  const SKELETON = { o: '#f4f1e6' };
+
+  // Boss names are placeholders until the final designs are picked.
+  const BOSSES = [
+    { name: 'Rubble King', colors: { y: '#ffd23f', r: '#ff4fa0', g: '#7fd36a', e: '#ffffff', w: '#ffffff', t: '#c0563a', p: '#5b4636' } },
+    { name: 'Bone Baron', colors: { y: '#d9d9e8', r: '#5ce1e6', g: '#e8e4d4', e: '#5ce1e6', w: '#ffffff', t: '#4b3b8f', p: '#2b2440' } },
+    { name: 'Smog Giant', colors: { y: '#9aa0b5', r: '#ffe14a', g: '#8fa3b8', e: '#ffe14a', w: '#ffffff', t: '#3d4a5c', p: '#2a3240' } },
+    { name: 'Gravel Grump', colors: { y: '#ff914d', r: '#7ed957', g: '#c49a6c', e: '#ffffff', w: '#ffffff', t: '#6b8f3a', p: '#4a3a2a' } },
+  ];
+
+  const cache = new Map();
+
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function build(rows, colors, scale, flip, flash) {
+    const h = rows.length, w = rows[0].length;
+    const c = makeCanvas(w * scale, h * scale);
+    const g = c.getContext('2d');
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const ch = rows[y][x];
+        if (ch === '.') continue;
+        const col = flash ? '#ffffff' : (ch === 'k' ? OUTLINE : colors[ch]);
+        if (!col) continue;
+        g.fillStyle = col;
+        g.fillRect((flip ? w - 1 - x : x) * scale, y * scale, scale, scale);
+      }
+    }
+    return c;
+  }
+
+  function get(kind, rows, colors, id, scale, flip = false, flash = false) {
+    const key = `${kind}|${id}|${scale}|${flip ? 1 : 0}|${flash ? 1 : 0}`;
+    let c = cache.get(key);
+    if (!c) {
+      c = build(rows, colors, scale, flip, flash);
+      cache.set(key, c);
+    }
+    return c;
+  }
+
+  // ---------- City backgrounds ----------
+
+  // One bright palette per level; the level changes after each boss.
+  const LEVELS = [
+    { sky: ['#6ec6ff', '#8fd4ff', '#b8e6ff'], sun: '#fff3a0', far: '#9cc9e6',
+      bld: ['#ff8c61', '#ffc75f', '#7bd389', '#5fb4e6', '#c38bff'], win: '#35325e', lit: '#fff1a8',
+      walk: '#c9c0b6', ground: '#a39a91', road: '#6f6a73', line: '#ffe14a', rubble: ['#d6cabe', '#8e8378', '#d7a77a'], smoke: '#f2f2f7' },
+    { sky: ['#ff7e67', '#ffa96b', '#ffd8a8'], sun: '#fff0c2', far: '#e88d7a',
+      bld: ['#6a4c93', '#c06c84', '#f67280', '#355c7d', '#f8b195'], win: '#2d2342', lit: '#ffe29a',
+      walk: '#d3b8a8', ground: '#a88f86', road: '#6e5d6b', line: '#fff0a0', rubble: ['#e0c3b2', '#8a6f69', '#f2a97e'], smoke: '#fde2d4' },
+    { sky: ['#1b1d4d', '#2c2f73', '#454aa3'], sun: '#f4f1e6', far: '#33367f',
+      bld: ['#3b4b8a', '#5a3f8a', '#2f6f8a', '#6b4f9a', '#3f7a6a'], win: '#20203a', lit: '#ffe066',
+      walk: '#7c7f99', ground: '#5e6178', road: '#41435a', line: '#ffd23f', rubble: ['#8d90ab', '#4a4c60', '#9a86b8'], smoke: '#b9bde0' },
+    { sky: ['#b388ff', '#c9a6ff', '#e6d4ff'], sun: '#ffffff', far: '#b49ae0',
+      bld: ['#ff6fae', '#5ce1e6', '#ffde59', '#7ed957', '#ff914d'], win: '#4a2f6e', lit: '#ffffff',
+      walk: '#d9c8e8', ground: '#a996b8', road: '#6f5f80', line: '#ffffff', rubble: ['#e6d4f2', '#7f6b91', '#ffb3d1'], smoke: '#ffffff' },
+  ];
+
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    const f = v => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+    return '#' + ((1 << 24) | (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1);
+  }
+
+  function rng(seed) {
+    return () => {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function blockEllipse(g, cx, cy, rx, ry, color) {
+    g.fillStyle = color;
+    for (let y = -ry; y <= ry; y += 4) {
+      for (let x = -rx; x <= rx; x += 4) {
+        if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) g.fillRect(cx + x, cy + y, 4, 4);
+      }
+    }
+  }
+
+  function background(level) {
+    const L = LEVELS[level % LEVELS.length];
+    const GY = WORLD.GROUND_Y;
+    const c = makeCanvas(WORLD.W, WORLD.H);
+    const g = c.getContext('2d');
+    const rand = rng(level * 7919 + 101);
+    const ri = (a, b) => a + Math.floor(rand() * (b - a + 1));
+
+    // Sky in flat bands, plus a blocky sun or moon.
+    const bh = Math.ceil(GY / L.sky.length);
+    L.sky.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * bh, WORLD.W, bh); });
+    blockEllipse(g, 820, 34, 20, 20, L.sun);
+
+    // Far skyline.
+    g.fillStyle = L.far;
+    for (let x = 0; x < WORLD.W;) {
+      const w = ri(30, 60), h = ri(24, 56);
+      g.fillRect(x, GY - h, w, h);
+      x += w;
+    }
+
+    // Broken buildings with jagged tops and some smashed windows.
+    const smoke = [];
+    const step = 6;
+    for (let x = -ri(0, 20); x < WORLD.W;) {
+      const w = ri(64, 120), h = ri(56, 112), top = GY - h;
+      const col = L.bld[ri(0, L.bld.length - 1)];
+      const dark = shade(col, -0.25), light = shade(col, 0.25);
+      const broken = rand() < 0.75;
+      const side = rand() < 0.5;
+      const dips = [];
+      for (let cx = 0; cx < w; cx += step) {
+        let dip = 0;
+        if (broken) {
+          const edge = side ? cx / w : 1 - cx / w;
+          dip = ri(0, 2) * step + Math.floor((edge * edge * h * 0.55) / step) * step;
+        }
+        dips.push(dip);
+        const cw = Math.min(step, w - cx);
+        g.fillStyle = cx >= w - step * 2 ? dark : col;
+        g.fillRect(x + cx, top + dip, cw, h - dip);
+        g.fillStyle = light;
+        g.fillRect(x + cx, top + dip, cw, 3);
+      }
+      for (let wy = top + 16; wy < GY - 16; wy += 20) {
+        for (let wx = x + 10; wx < x + w - 18; wx += 18) {
+          const ci = Math.floor((wx - x) / step);
+          const highest = Math.max(dips[ci] || 0, dips[ci + 1] || 0, dips[ci + 2] || 0);
+          if (wy < top + highest + 6) continue;
+          const r = rand();
+          g.fillStyle = r < 0.25 ? L.lit : L.win;
+          g.fillRect(wx, wy, 10, 12);
+          if (r > 0.85) {
+            g.fillStyle = L.sky[L.sky.length - 1];
+            g.fillRect(wx + 2, wy + 2, 4, 4);
+            g.fillRect(wx + 6, wy + 6, 2, 2);
+          }
+        }
+      }
+      if (broken && rand() < 0.55) {
+        const ci = ri(0, dips.length - 1);
+        smoke.push({ x: x + ci * step + 3, y: top + dips[ci] });
+      }
+      x += w + ri(-8, 6);
+    }
+
+    // Sidewalk and curb.
+    g.fillStyle = L.walk;
+    g.fillRect(0, GY, WORLD.W, 24);
+    g.fillStyle = shade(L.walk, -0.15);
+    for (let x = 0; x < WORLD.W; x += 32) g.fillRect(x, GY, 2, 24);
+    g.fillStyle = shade(L.walk, -0.35);
+    g.fillRect(0, GY + 24, WORLD.W, 4);
+
+    // Ground and a cracked road with dashed lines.
+    g.fillStyle = L.ground;
+    g.fillRect(0, GY + 28, WORLD.W, WORLD.H - GY - 28);
+    const roadY = 300;
+    g.fillStyle = L.road;
+    g.fillRect(0, roadY, WORLD.W, 110);
+    g.fillStyle = shade(L.road, 0.25);
+    g.fillRect(0, roadY, WORLD.W, 4);
+    g.fillRect(0, roadY + 106, WORLD.W, 4);
+    g.fillStyle = L.line;
+    for (let x = 8; x < WORLD.W; x += 64) if (rand() > 0.15) g.fillRect(x, roadY + 52, 36, 6);
+
+    // Grit, cracks, craters and rubble piles.
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = rand() < 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.08)';
+      g.fillRect(ri(0, 239) * 4, ri((GY + 28) / 4, 134) * 4, 4, 4);
+    }
+    g.fillStyle = 'rgba(20,15,30,0.35)';
+    for (let i = 0; i < 16; i++) {
+      let cx = ri(0, 239) * 4, cy = ri((GY + 40) / 4, 132) * 4;
+      const dir = rand() < 0.5 ? 1 : -1;
+      for (let s = ri(6, 14); s > 0; s--) {
+        g.fillRect(cx, cy, 4, 4);
+        cx += 4 * dir;
+        cy += ri(-1, 1) * 4;
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const cx = ri(6, 234) * 4, cy = ri(45, 128) * 4, rx = ri(5, 9) * 4;
+      blockEllipse(g, cx, cy, rx, Math.round(rx / 8) * 4, 'rgba(20,15,30,0.3)');
+      blockEllipse(g, cx, cy + 4, rx - 8, Math.max(4, Math.round(rx / 8) * 4 - 4), 'rgba(20,15,30,0.25)');
+    }
+    for (let i = 0; i < 18; i++) {
+      const cx = ri(0, 960), cy = rand() < 0.5 ? ri(GY + 4, GY + 26) : ri(GY + 40, 528);
+      for (let j = ri(5, 12); j > 0; j--) {
+        const s = ri(1, 3) * 4;
+        g.fillStyle = L.rubble[ri(0, L.rubble.length - 1)];
+        g.fillRect(cx + ri(-5, 5) * 4, cy + ri(-2, 2) * 4, s, s);
+      }
+    }
+
+    return { canvas: c, smoke, palette: L };
+  }
+
+  // Simple smoke puffs rising from the broken rooftops.
+  class Smoke {
+    constructor(scene) {
+      this.puffs = [];
+      this.timer = 0;
+      this.setScene(scene);
+    }
+    setScene(scene) {
+      this.points = scene.smoke;
+      this.color = scene.palette.smoke;
+    }
+    update(dt) {
+      this.timer -= dt;
+      if (this.timer <= 0 && this.points.length) {
+        this.timer = 0.22;
+        const p = this.points[Math.floor(Math.random() * this.points.length)];
+        this.puffs.push({ x: p.x + Math.random() * 6, y: p.y, r: 4, life: 3, max: 3 });
+      }
+      for (const p of this.puffs) {
+        p.y -= 14 * dt;
+        p.x += 8 * dt;
+        p.r += 4 * dt;
+        p.life -= dt;
+      }
+      this.puffs = this.puffs.filter(p => p.life > 0);
+    }
+    draw(g) {
+      g.fillStyle = this.color;
+      for (const p of this.puffs) {
+        g.globalAlpha = (p.life / p.max) * 0.65;
+        const s = Math.round(p.r / 2) * 2;
+        g.fillRect(Math.round(p.x - s), Math.round(p.y - s / 2), s * 2, s);
+        g.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s), s, s * 2);
+      }
+      g.globalAlpha = 1;
+    }
+  }
+
+  return {
+    SKINS,
+    BOSSES,
+    LEVELS,
+    Smoke,
+    background,
+    player: (skin, flip, flash, scale = 3) => get('player', SPRITES.player, SKINS[skin].colors, skin, scale, flip, flash),
+    zombie: (flip, flash) => get('zombie', SPRITES.zombie, ZOMBIE, 'z', 3, flip, flash),
+    skeleton: (flip, flash) => get('skeleton', SPRITES.skeleton, SKELETON, 's', 3, flip, flash),
+    boss: (i, flip, flash) => get('boss', SPRITES.boss, BOSSES[i % BOSSES.length].colors, i % BOSSES.length, 6, flip, flash),
+    icon: (name, colors, id, scale = 3) => get('icon-' + name, ICONS[name], colors, id, scale),
+    heart: (scale = 3) => get('heart', ICONS.heart, { r: '#ff4f7a', w: '#ffffff' }, 'h', scale),
+    armor: (scale = 3) => get('armor', ICONS.armor, { b: '#7fd0ff', w: '#ffffff' }, 'a', scale),
+  };
+})();
