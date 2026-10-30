@@ -43,6 +43,7 @@ const Input = (() => {
     },
 
     attackHeld: () => held.has('Space') || virtual.attack,
+    dashPressed: () => pressed.has('ShiftLeft') || pressed.has('ShiftRight'),
 
     // Called once after every fixed update step.
     endStep() { pressed.clear(); },

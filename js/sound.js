@@ -83,6 +83,14 @@ const Sound = (() => {
     charge: () => tone(150, 0.4, { type: 'sawtooth', vol: 0.16, to: 420 }),
     bossDown: () => { noise(0.6, { vol: 0.4, freq: 800 }); notes([523, 659, 784, 1046], { type: 'triangle', vol: 0.2, dur: 0.15, gap: 0.12 }); },
     over: () => notes([392, 330, 262, 196], { type: 'triangle', vol: 0.2, dur: 0.2, gap: 0.18 }),
+    dash: () => noise(0.15, { vol: 0.25, freq: 4000 }),
+    throw: () => tone(300, 0.12, { type: 'triangle', vol: 0.15, to: 500 }),
+    boom: () => { noise(0.35, { vol: 0.4, freq: 500 }); tone(90, 0.3, { vol: 0.15, to: 40 }); },
+    bite: () => tone(220, 0.06, { vol: 0.12, to: 440 }),
+    snow: () => noise(0.06, { vol: 0.12, freq: 5000 }),
+    rune: () => notes([440, 660, 880, 1320], { type: 'sawtooth', vol: 0.08, dur: 0.12, gap: 0.06 }),
+    buy: () => notes([784, 1046, 1318], { vol: 0.1, dur: 0.08, gap: 0.05 }),
+    nope: () => tone(160, 0.15, { vol: 0.12 }),
   };
 
   return {

@@ -1,7 +1,8 @@
-// Game loop, screens (title, play, pause, over, leaderboard, how to play), the run, and the HUD.
+// Game loop, screens (title, play, pause, shop, over, leaderboard, how to play), the run, and the HUD.
 const STEP = 1 / 60; // fixed timestep, so the game runs at the same speed on every computer
 const FONT = '"Press Start 2P", ui-monospace, monospace';
-const HEART_HEAL = 30;
+const HEART_HEAL = 10;
+const RUNE_DROP = 0.004; // chance a regular enemy drops a rune you don't have yet
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -29,12 +30,30 @@ function drawPanel(g, x, y, w, h) {
   g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
 }
 
+// A dark pie that shrinks as something recharges. p is 0..1 of the wait left.
+function drawCooldown(g, x, y, size, p) {
+  if (p <= 0) return;
+  g.fillStyle = 'rgba(18, 15, 31, 0.7)';
+  g.save();
+  g.beginPath();
+  g.rect(x, y, size, size);
+  g.clip();
+  g.beginPath();
+  g.moveTo(x + size / 2, y + size / 2);
+  g.arc(x + size / 2, y + size / 2, size * 0.72, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
 // ---------- One play-through ----------
 
 class Run {
   constructor(skin, diffId) {
     this.diff = DIFFICULTY[diffId];
     this.player = new Player(skin);
+    this.runes = new Runes();
+    this.pets = [];
     this.enemies = [];
     this.projectiles = [];
     this.pickups = [];
@@ -42,15 +61,16 @@ class Run {
     this.texts = [];
     this.scoring = new Scoring();
     this.waves = new Waves(this.diff);
-    this.level = 0;
-    this.scene = Art.background(0);
+    // The city keeps the same look for the whole game.
+    this.scene = Game.titleScene;
     this.smoke = new Art.Smoke(this.scene);
     this.shake = 0;
     this.bannerInfo = null;
     this.dying = null;
-    this.crateTimer = 6;
-    this.armorTimer = 18;
+    this.shieldTimer = 10;
   }
+
+  get frozen() { return this.runes.isActive('freeze'); }
 
   text(x, y, str, color = '#ffffff', size = 10) {
     this.texts.push({ x, y, str, color, size, life: 1.1 });
@@ -73,6 +93,10 @@ class Run {
 
   poof(x, y, big = false) {
     this.burst(x, y, ['#ffffff', '#e4e4f0', '#b7b7c9'], big ? 40 : 12, big ? 240 : 130, big ? 10 : 6);
+  }
+
+  addPet(type) {
+    this.pets.push(new Pet(type, this.pets.length, this.player));
   }
 
   spawnEnemy(type, x, y, bossIndex = 0) {
@@ -106,45 +130,70 @@ class Run {
     if (e.hp <= 0) this.killEnemy(e);
   }
 
+  // Bombs and meteors hurt every enemy close to where they land.
+  explode(x, y, radius, dmg) {
+    this.burst(x, y, ['#ff7a1a', '#ffe14a', '#1d1b26', '#ffffff'], 26, 260, 8);
+    this.shake = Math.max(this.shake, 7);
+    Sound.play('boom');
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy);
+      if (d > radius + e.r) continue;
+      this.damageEnemy(e, dmg, d ? dx / d : 0, d ? dy / d : 0);
+    }
+  }
+
   killEnemy(e) {
     e.dead = true;
     const boss = e.type === 'boss';
     this.poof(e.x, e.y, boss);
     this.scoring.addKill(e.points, e.x, e.y - 24, this);
+    this.player.coins += e.coins;
+    this.text(e.x, e.y - 6, `+${e.coins}c`, '#ffd23f', 8);
+    if (e.type === 'slime') {
+      // Big slimes split into two little ones.
+      for (const s of [-1, 1]) {
+        const m = this.spawnEnemy('minislime', e.x + s * 14, e.y);
+        m.kx = s * 160;
+      }
+    }
     if (!boss) {
       Sound.play('kill');
       this.rollDrop(e.x, e.y);
       return;
     }
-    // Beating the boss ends the fight: helpers vanish and the city changes colors.
     Sound.play('bossDown');
-    for (const m of this.enemies) {
-      if (!m.dead) { m.dead = true; this.poof(m.x, m.y); }
-    }
-    this.projectiles = this.projectiles.filter(p => p.owner === 'player');
     this.shake = 16;
-    this.level++;
-    this.scene = Art.background(this.level);
-    this.smoke.setScene(this.scene);
-    this.addPickup('weapon', e.x - 30, e.y, this.randomWeapon());
+    this.dropRune(e.x, e.y + 30, true);
     this.addPickup('heart', e.x + 30, e.y);
+    this.addPickup('shield', e.x - 30, e.y);
+    // Beating the last boss ends the fight: helpers vanish.
+    if (this.waves.bosses.every(b => b.dead)) {
+      for (const m of this.enemies) {
+        if (!m.dead) { m.dead = true; this.poof(m.x, m.y); }
+      }
+      this.projectiles = this.projectiles.filter(p => p.owner === 'player');
+    }
+  }
+
+  // Bosses always drop a rune you don't have yet; once you have all four they give coins.
+  dropRune(x, y, fromBoss) {
+    const missing = this.runes.missing().filter(r => !this.pickups.some(p => p.kind === 'rune' && p.rune === r.id));
+    if (missing.length) {
+      const r = missing[Math.floor(Math.random() * missing.length)];
+      this.addPickup('rune', x, y, { rune: r.id, life: 30 });
+    } else if (fromBoss) {
+      this.player.coins += 150;
+      this.text(x, y, 'ALL RUNES! +150c', '#ffd23f', 10);
+    }
   }
 
   rollDrop(x, y) {
     const r = Math.random();
-    const potion = this.diff.potion;
-    if (r < potion) this.addPickup('heart', x, y);
-    else if (r < potion + 0.03) this.addPickup('armor', x, y);
-    else if (r < potion + 0.07) this.addPickup('weapon', x, y, this.randomWeapon());
-  }
-
-  // Weapons found in the city lean toward ones the player doesn't have yet.
-  randomWeapon() {
-    const list = Weapons.list;
-    const missing = list.filter(w => !this.player.owned[w.id]);
-    const pool = missing.length && Math.random() < 0.6 ? missing : list;
-    const w = pool[Math.floor(Math.random() * pool.length)];
-    return { weapon: w.id, tier: w.tiered ? Weapons.rollTier() : 'base' };
+    const { heart, shield } = this.diff;
+    if (r < heart) this.addPickup('heart', x, y);
+    else if (r < heart + shield) this.addPickup('shield', x, y);
+    else if (r < heart + shield + RUNE_DROP) this.dropRune(x, y, false);
   }
 
   addPickup(kind, x, y, extra = {}) {
@@ -162,15 +211,19 @@ class Run {
       y = WORLD.y0 + 20 + Math.random() * (WORLD.y1 - WORLD.y0 - 60);
       if (Math.hypot(x - p.x, y - p.y) > 140) break;
     }
-    this.addPickup(kind, x, y, kind === 'weapon' ? this.randomWeapon() : {});
+    this.addPickup(kind, x, y);
     this.burst(x, y, ['#ffe14a', '#ffffff'], 10, 80, 4);
   }
 
   waveCleared(n) {
     const bonus = this.scoring.waveCleared();
-    this.banner(`WAVE ${n} CLEAR!`, bonus ? `NO-HIT BONUS +${NO_HIT_BONUS}` : '');
+    const coins = 20 + n * 2;
+    this.player.coins += coins;
+    this.banner(`WAVE ${n} CLEAR! +${coins}c`, bonus ? `NO-HIT BONUS +${NO_HIT_BONUS}` : 'PRESS B FOR THE SHOP');
     Sound.play(bonus ? 'bonus' : 'clear');
   }
+
+  get shopOpen() { return this.waves.phase === 'break' && this.dying === null; }
 
   update(dt) {
     this.shake = Math.max(0, this.shake - dt * 30);
@@ -183,24 +236,31 @@ class Run {
       return;
     }
 
+    if (Input.wasPressed('KeyB')) {
+      if (this.shopOpen) { Game.openShop(); return; }
+      this.text(this.player.x, this.player.y - 40, 'SHOP OPENS AFTER THE WAVE', '#d9d6f0', 8);
+    }
+
     this.player.update(dt, this);
-    this.waves.update(dt, this);
-    for (const e of this.enemies) if (!e.dead) e.update(dt, this);
+    this.runes.update(dt, this);
+    for (const pet of this.pets) pet.update(dt, this);
+    // Time Freeze stops enemies, their arrows and new enemies from showing up.
+    if (!this.frozen) {
+      this.waves.update(dt, this);
+      for (const e of this.enemies) if (!e.dead) e.update(dt, this);
+    } else {
+      for (const e of this.enemies) e.flash -= dt;
+    }
     this.separateEnemies();
     this.updateProjectiles(dt);
     this.updatePickups(dt);
     this.enemies = this.enemies.filter(e => !e.dead);
 
-    // Items show up around the city now and then.
-    this.crateTimer -= dt;
-    if (this.crateTimer <= 0) {
-      this.crateTimer = 16 + Math.random() * 10;
-      if (this.pickups.filter(p => p.kind === 'weapon').length < 2) this.spawnCityItem('weapon');
-    }
-    this.armorTimer -= dt;
-    if (this.armorTimer <= 0) {
-      this.armorTimer = 25 + Math.random() * 15;
-      if (this.player.armor < 3 && !this.pickups.some(p => p.kind === 'armor')) this.spawnCityItem('armor');
+    // Shields show up around the city now and then.
+    this.shieldTimer -= dt;
+    if (this.shieldTimer <= 0) {
+      this.shieldTimer = 12 + Math.random() * 8;
+      if (this.player.shields < MAX_SHIELDS && this.pickups.filter(p => p.kind === 'shield').length < 2) this.spawnCityItem('shield');
     }
 
     if (this.player.health <= 0) {
@@ -252,22 +312,36 @@ class Run {
 
   updateProjectiles(dt) {
     const pl = this.player;
+    const frozen = this.frozen;
     for (const p of this.projectiles) {
+      const mine = p.owner === 'player';
+      if (!mine && frozen) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.x < -20 || p.x > WORLD.W + 20 || p.y < WORLD.GROUND_Y - 20 || p.y > WORLD.H + 20) p.life = 0;
+      if (p.kind === 'bomb') {
+        // Bombs blow up when they land or touch an enemy.
+        const hit = this.enemies.some(e => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) < e.r + p.r);
+        if (hit || p.life <= 0) {
+          p.life = 0;
+          this.explode(p.x, p.y, p.blast, p.dmg);
+        }
+        continue;
+      }
       if (p.life <= 0) continue;
-      if (p.owner === 'player') {
+      if (mine) {
         for (const e of this.enemies) {
           if (e.dead || Math.hypot(e.x - p.x, e.y - p.y) > e.r + p.r) continue;
           const sp = Math.hypot(p.vx, p.vy) || 1;
+          if (p.slow) e.slow = 2.5;
           this.damageEnemy(e, p.dmg, p.vx / sp, p.vy / sp);
           p.life = 0;
           break;
         }
-        if (p.kind === 'fire' && Math.random() < 0.6) {
-          this.particles.push({ x: p.x, y: p.y, vx: 0, vy: -30, life: 0.25, size: 4, color: Math.random() < 0.5 ? '#ffe14a' : '#ff7a1a' });
+        if ((p.kind === 'fire' || p.kind === 'snow') && Math.random() < 0.6) {
+          const c = p.kind === 'fire' ? (Math.random() < 0.5 ? '#ffe14a' : '#ff7a1a') : '#e8f6ff';
+          this.particles.push({ x: p.x, y: p.y, vx: 0, vy: -30, life: 0.25, size: 4, color: c });
         }
       } else if (Math.hypot(pl.x - p.x, pl.y - p.y) < pl.r + p.r && pl.hurt(p.dmg, this)) {
         p.life = 0;
@@ -287,17 +361,16 @@ class Run {
         this.text(it.x, it.y - 20, `+${HEART_HEAL} HP`, '#ff8fb0', 10);
         Sound.play('heal');
         it.life = 0;
-      } else if (it.kind === 'armor' && pl.armor < 3) {
-        pl.armor = 3;
-        this.text(it.x, it.y - 20, 'ARMOR!', '#7fd0ff', 10);
+      } else if (it.kind === 'shield' && pl.shields < MAX_SHIELDS) {
+        pl.shields++;
+        this.text(it.x, it.y - 20, 'SHIELD +1', '#7fd0ff', 10);
         Sound.play('pickup');
         it.life = 0;
-      } else if (it.kind === 'weapon') {
-        const res = pl.giveWeapon(it.weapon, it.tier);
-        if (res === 'same') continue;
-        const w = Weapons.byId(it.weapon);
-        this.text(it.x, it.y - 20, `${res === 'new' ? 'NEW' : 'UPGRADE'}: ${Weapons.label(w, it.tier).toUpperCase()}`, '#ffe14a', 9);
-        Sound.play('pickup');
+      } else if (it.kind === 'rune' && !this.runes.has(it.rune)) {
+        const info = RUNES.find(r => r.id === it.rune);
+        this.runes.give(it.rune);
+        this.banner(`RUNE: ${info.name.toUpperCase()}`, `PRESS ${info.key} TO USE IT`);
+        Sound.play('rune');
         it.life = 0;
       }
     }
@@ -314,17 +387,19 @@ class Run {
 
     for (const it of this.pickups) this.drawPickup(g, it);
 
-    const actors = this.enemies.filter(e => !e.dead);
+    const actors = this.enemies.filter(e => !e.dead).concat(this.pets);
     if (this.dying === null) actors.push(this.player);
     actors.sort((a, b) => a.y - b.y);
     g.fillStyle = 'rgba(20, 15, 30, 0.25)';
     for (const a of actors) {
-      const w = a.r * 2.2;
-      g.fillRect(Math.round(a.x - w / 2), Math.round(a.y + (a.type === 'boss' ? 44 : 20)), Math.round(w), 6);
+      const r = a.r || 12;
+      const w = r * 2.2;
+      g.fillRect(Math.round(a.x - w / 2), Math.round(a.y + (a.type === 'boss' ? 44 : a.r ? 20 : 12)), Math.round(w), 6);
     }
-    for (const a of actors) a.draw(g);
+    for (const a of actors) a.draw(g, this);
 
     for (const p of this.projectiles) this.drawProjectile(g, p);
+    this.runes.draw(g);
     for (const p of this.particles) {
       g.fillStyle = p.color;
       g.globalAlpha = Math.min(1, p.life * 3);
@@ -338,6 +413,10 @@ class Run {
     g.globalAlpha = 1;
     g.restore();
 
+    if (this.frozen) {
+      g.fillStyle = 'rgba(127, 247, 255, 0.16)';
+      g.fillRect(0, 0, WORLD.W, WORLD.H);
+    }
     this.drawHUD(g);
     this.drawBanner(g);
   }
@@ -349,12 +428,13 @@ class Run {
     if (it.kind === 'heart') {
       img = Art.heart(4);
       useful = this.player.health < this.player.maxHealth;
-    } else if (it.kind === 'armor') {
+    } else if (it.kind === 'shield') {
       img = Art.armor(4);
-      useful = this.player.armor < 3;
+      useful = this.player.shields < MAX_SHIELDS;
     } else {
-      img = Weapons.icon(Weapons.byId(it.weapon), it.tier, 4);
-      useful = this.player.weaponResult(it.weapon, it.tier) !== 'same';
+      const info = RUNES.find(r => r.id === it.rune);
+      img = Art.item('rune', 4, info.stone, info.color);
+      if (Math.random() < 0.3) this.particles.push({ x: it.x + (Math.random() - 0.5) * 24, y: it.y, vx: 0, vy: -40, life: 0.4, size: 4, color: info.color });
     }
     const bob = Math.round(Math.sin(it.t * 4) * 3);
     g.globalAlpha = useful ? 1 : 0.4;
@@ -373,6 +453,18 @@ class Run {
       g.fillRect(x - 6, y - 6, 12, 12);
       g.fillStyle = '#ffe14a';
       g.fillRect(x - 3, y - 3, 6, 6);
+    } else if (p.kind === 'snow') {
+      g.fillStyle = '#1d1b26';
+      g.fillRect(x - 7, y - 7, 14, 14);
+      g.fillStyle = '#e8f6ff';
+      g.fillRect(x - 5, y - 5, 10, 10);
+      g.fillStyle = '#7ff7ff';
+      g.fillRect(x - 1, y - 1, 4, 4);
+    } else if (p.kind === 'bomb') {
+      const img = Weapons.icon(Weapons.byId('bombs'), 0, 3);
+      // The bomb arcs up while it flies.
+      const lift = Math.round(Math.sin(Math.min(1, p.life / 0.68) * Math.PI) * 26);
+      g.drawImage(img, x - img.width / 2, y - img.height / 2 - lift);
     } else if (p.kind === 'rock') {
       g.fillStyle = '#1d1b26';
       g.fillRect(x - 8, y - 8, 16, 16);
@@ -400,8 +492,8 @@ class Run {
     const pl = this.player;
     const sc = this.scoring;
 
-    // Health and armor, top left.
-    drawPanel(g, 10, 10, 262, 58);
+    // Health, shields and coins, top left.
+    drawPanel(g, 10, 10, 262, 80);
     drawText(g, 'HP', 22, 20, 10);
     const ratio = pl.health / pl.maxHealth;
     g.fillStyle = '#1d1b26';
@@ -409,13 +501,18 @@ class Run {
     g.fillStyle = ratio > 0.5 ? '#5ce65c' : ratio > 0.25 ? '#ffd23f' : '#ff8c3a';
     g.fillRect(54, 19, Math.round(150 * ratio), 12);
     drawText(g, String(pl.health), 214, 20, 10);
-    drawText(g, 'ARMOR', 22, 44, 8, '#b9b6d9');
+    drawText(g, 'SHIELD', 22, 44, 8, '#b9b6d9');
     const shield = Art.armor(2);
-    for (let i = 0; i < 3; i++) {
-      g.globalAlpha = i < pl.armor ? 1 : 0.2;
-      g.drawImage(shield, 70 + i * 22, 40);
+    for (let i = 0; i < MAX_SHIELDS; i++) {
+      g.globalAlpha = i < pl.shields ? 1 : 0.2;
+      g.drawImage(shield, 78 + i * 22, 40);
     }
     g.globalAlpha = 1;
+    if (pl.armor) drawText(g, ARMOR_TIERS[pl.armor].name.split(' ')[0].toUpperCase(), 250, 44, 8, ARMOR_TIERS[pl.armor].color, 'right');
+    g.drawImage(Art.item('coin', 2), 22, 64);
+    drawText(g, String(pl.coins), 44, 67, 10, '#ffd23f');
+    g.drawImage(Art.item('potion', 2), 170, 64);
+    drawText(g, `${pl.potions} (H)`, 192, 67, 8, pl.potions ? '#ff8fb0' : '#5a5780');
 
     // Score, top right.
     drawPanel(g, 690, 10, 260, 58);
@@ -423,18 +520,26 @@ class Run {
     drawText(g, String(sc.score).padStart(7, '0'), 938, 18, 16, '#7ff7ff', 'right');
     drawText(g, `STREAK ${sc.streak}`, 938, 46, 8, sc.streak >= 5 ? '#ffe14a' : '#b9b6d9', 'right');
 
-    // Wave or boss bar, top center.
-    const boss = this.waves.boss;
-    if (boss && !boss.dead) {
-      drawPanel(g, 300, 10, 360, 50);
-      drawText(g, boss.name.toUpperCase(), 480, 18, 10, '#ffd23f', 'center');
-      g.fillStyle = '#1d1b26';
-      g.fillRect(318, 36, 324, 14);
-      g.fillStyle = '#ff6fae';
-      g.fillRect(320, 38, Math.round(320 * Math.max(0, boss.hp / boss.maxHp)), 10);
+    // Wave or boss bars, top center.
+    const bosses = this.waves.bosses.filter(b => !b.dead);
+    if (bosses.length) {
+      const h = 22 + bosses.length * 26;
+      drawPanel(g, 300, 10, 360, h);
+      bosses.forEach((boss, i) => {
+        const y = 18 + i * 26;
+        drawText(g, boss.name.toUpperCase(), 480, y, 8, '#ffd23f', 'center');
+        g.fillStyle = '#1d1b26';
+        g.fillRect(318, y + 12, 324, 12);
+        g.fillStyle = '#ff6fae';
+        g.fillRect(320, y + 14, Math.round(320 * Math.max(0, boss.hp / boss.maxHp)), 8);
+      });
     } else {
-      drawPanel(g, 400, 10, 160, 34);
+      drawPanel(g, 380, 10, 200, 34);
       drawText(g, `WAVE ${Math.max(1, this.waves.wave)}`, 480, 20, 12, '#ffffff', 'center');
+      if (this.waves.phase === 'break' && this.dying === null) {
+        drawPanel(g, 330, 50, 300, 30);
+        drawText(g, `B: SHOP  -  NEXT WAVE ${Math.ceil(this.waves.timer)}`, 480, 60, 8, '#ffe14a', 'center');
+      }
     }
 
     // Weapon slots, bottom center.
@@ -444,11 +549,15 @@ class Run {
     g.globalAlpha = 0.85;
     Weapons.list.forEach((w, i) => {
       const x = sx + i * (size + gap);
-      const tier = pl.owned[w.id];
+      const lv = pl.owned[w.id];
       drawPanel(g, x, sy, size, size);
-      if (tier) {
-        const icon = Weapons.icon(w, tier, 4);
+      if (lv !== undefined) {
+        const icon = Weapons.icon(w, lv, 4);
         g.drawImage(icon, x + (size - icon.width) / 2, sy + (size - icon.height) / 2);
+        for (let s = 0; s < lv; s++) {
+          g.fillStyle = '#ffe14a';
+          g.fillRect(x + size - 9, sy + size - 9 - s * 6, 4, 4);
+        }
       } else {
         drawText(g, '?', x + size / 2, sy + 16, 12, '#5a5780', 'center');
       }
@@ -462,14 +571,42 @@ class Run {
     g.globalAlpha = 1;
     const cur = Weapons.byId(pl.weapon);
     drawText(g, Weapons.label(cur, pl.owned[cur.id]).toUpperCase(), WORLD.W / 2, sy - 16, 8, '#ffe14a', 'center');
+
+    // Runes and dash, bottom left (under the health panel on touch screens, where the stick is).
+    const rs = 36;
+    let rx = 14;
+    const ry = document.body.classList.contains('touch') ? 112 : WORLD.H - rs - 14;
+    const runeList = RUNES.filter(r => this.runes.has(r.id));
+    for (const info of runeList) {
+      const st = this.runes.owned[info.id];
+      drawPanel(g, rx, ry, rs, rs);
+      g.drawImage(Art.item('rune', 3, info.stone, info.color), rx + 6, ry + 6);
+      if (st.active > 0) {
+        g.strokeStyle = info.color;
+        g.lineWidth = 3;
+        g.strokeRect(rx + 1.5, ry + 1.5, rs - 3, rs - 3);
+        g.fillStyle = info.color;
+        g.fillRect(rx + 3, ry + rs - 6, Math.round((rs - 6) * st.active / this.runes.duration), 3);
+      } else {
+        drawCooldown(g, rx, ry, rs, st.cd / this.runes.cooldown);
+      }
+      drawText(g, info.key, rx + 3, ry + 3, 8, '#ffffff');
+      rx += rs + 4;
+    }
+    if (pl.hasDash) {
+      drawPanel(g, rx, ry, rs, rs);
+      g.drawImage(Art.item('dash', 3), rx + 6, ry + 6);
+      drawCooldown(g, rx, ry, rs, Math.max(0, pl.dashCd) / DASH.cooldown);
+      drawText(g, 'SHIFT', rx + rs / 2, ry - 12, 6, '#ffffff', 'center');
+    }
   }
 
   drawBanner(g) {
     const b = this.bannerInfo;
     if (!b) return;
     g.globalAlpha = Math.min(1, b.life * 2);
-    drawText(g, b.big, WORLD.W / 2, 210, 28, '#ffd23f', 'center');
-    if (b.small) drawText(g, b.small, WORLD.W / 2, 254, 12, '#ffffff', 'center');
+    drawText(g, b.big, WORLD.W / 2, 210, 24, '#ffd23f', 'center');
+    if (b.small) drawText(g, b.small, WORLD.W / 2, 250, 12, '#ffffff', 'center');
     g.globalAlpha = 1;
   }
 }
@@ -477,7 +614,8 @@ class Run {
 // ---------- Screens and menus ----------
 
 const $ = id => document.getElementById(id);
-const PANELS = { title: 'title', pause: 'pause', over: 'over', leaderboard: 'leaderboard', howto: 'howto' };
+const PANELS = { title: 'title', pause: 'pause', shop: 'shop', over: 'over', leaderboard: 'leaderboard', howto: 'howto' };
+const SHOP_COLS = 6;
 const PREFS_KEY = 'battleman.prefs';
 
 const Game = {
@@ -517,6 +655,29 @@ const Game = {
     Sound.play('pause');
   },
 
+  // The shop pauses the game. It can only open between waves.
+  openShop() {
+    if (this.state !== 'play' || !this.run.shopOpen) return;
+    Shop.render(this.run);
+    this.setState('shop');
+    Sound.play('pause');
+  },
+
+  closeShop() {
+    if (this.state !== 'shop') return;
+    Input.endStep(); // so the B that closed the shop doesn't open it again
+    this.setState('play');
+    Sound.play('pause');
+  },
+
+  buy(key) {
+    Shop.buy(this.run, key);
+    const nav = this.nav;
+    Shop.render(this.run);
+    this.nav = nav;
+    this.updateFocus();
+  },
+
   toTitle() {
     this.run = null;
     this.setState('title');
@@ -525,7 +686,7 @@ const Game = {
   gameOver() {
     const sc = this.run.scoring;
     $('finalScore').textContent = sc.score;
-    $('finalStats').innerHTML = `Wave ${this.run.waves.wave} &middot; ${sc.kills} kills<br>Best streak ${sc.bestStreak}`;
+    $('finalStats').innerHTML = `${this.run.diff.label} &middot; Wave ${this.run.waves.wave} &middot; ${sc.kills} kills<br>Best streak ${sc.bestStreak}`;
     const top = Leaderboard.qualifies(sc.score);
     $('nameForm').style.display = top ? '' : 'none';
     $('notTop').style.display = top ? 'none' : '';
@@ -578,6 +739,7 @@ const Game = {
       case 'back': case 'title': this.toTitle(); break;
       case 'resume': this.resume(); break;
       case 'quit': this.toTitle(); break;
+      case 'shopDone': this.closeShop(); break;
       case 'sound': Sound.toggleMute(); updateSoundButton(); break;
       case 'reset':
         if (confirm('Clear all scores saved on this device?')) {
@@ -629,6 +791,12 @@ document.addEventListener('click', e => {
     arrow.blur();
     return;
   }
+  const card = e.target.closest('[data-shop]');
+  if (card) {
+    Game.nav = Game.navItems().indexOf(card);
+    Game.buy(card.dataset.shop);
+    return;
+  }
   const btn = e.target.closest('[data-action]');
   if (btn) {
     btn.blur();
@@ -651,8 +819,9 @@ window.addEventListener('keydown', e => {
     if (e.code === 'KeyM') { Sound.toggleMute(); updateSoundButton(); }
     return;
   }
-  if (e.code === 'Escape') {
+  if (e.code === 'Escape' || (s === 'shop' && e.code === 'KeyB')) {
     if (s === 'pause') Game.resume();
+    else if (s === 'shop') Game.closeShop();
     else if (s === 'leaderboard' || s === 'howto') Game.toTitle();
     return;
   }
@@ -661,7 +830,15 @@ window.addEventListener('keydown', e => {
   const items = Game.navItems();
   const el = items[Game.nav];
   if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
-    Game.nav += e.code === 'ArrowDown' ? 1 : -1;
+    // The shop is a grid, so up and down jump a whole row.
+    const down = e.code === 'ArrowDown';
+    if (s === 'shop') {
+      const cards = items.length - 1; // the last item is the DONE button
+      if (Game.nav >= cards) Game.nav = down ? 0 : cards - 1;
+      else Game.nav = down ? (Game.nav + SHOP_COLS >= cards ? cards : Game.nav + SHOP_COLS) : Math.max(0, Game.nav - SHOP_COLS);
+    } else {
+      Game.nav += down ? 1 : -1;
+    }
     Game.updateFocus();
     Sound.play('select');
   } else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && el) {
@@ -673,6 +850,7 @@ window.addEventListener('keydown', e => {
   } else if (e.code === 'Enter' && el) {
     // On the title screen, Enter on the hero or level row starts the game.
     if (el.dataset.cycle) Game.start();
+    else if (el.dataset.shop) Game.buy(el.dataset.shop);
     else Game.action(el.dataset.action);
   }
 });

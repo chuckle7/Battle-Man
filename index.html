@@ -54,6 +54,16 @@
       <button class="btn" data-nav data-action="quit">QUIT TO TITLE</button>
     </section>
 
+    <!-- Shop, between waves -->
+    <section id="shop" class="panel">
+      <div class="shop-head">
+        <h2>SHOP</h2>
+        <p class="coins"><span class="coin-dot"></span><b id="shopCoins">0</b> coins</p>
+      </div>
+      <div id="shopGrid"></div>
+      <button class="btn" data-nav data-action="shopDone">DONE (B)</button>
+    </section>
+
     <!-- Game over -->
     <section id="over" class="panel">
       <h2>GAME OVER</h2>
@@ -98,17 +108,19 @@
       <h2>HOW TO PLAY</h2>
       <div class="cols howto">
         <ul class="col">
-          <li><b>Arrows</b> move</li>
-          <li><b>Space</b> attack (hold to keep swinging)</li>
-          <li><b>1 - 5</b> switch weapon</li>
+          <li><b>Arrows</b> move &middot; <b>Space</b> attack</li>
+          <li><b>1 - 7</b> switch weapon</li>
+          <li><b>B</b> shop (between waves)</li>
+          <li><b>H</b> drink a health potion</li>
+          <li><b>Shift</b> dash (buy it first)</li>
+          <li><b>Z X C V</b> use runes</li>
           <li><b>Esc</b> pause &middot; <b>M</b> mute</li>
-          <li><b>Enter</b> start / confirm</li>
         </ul>
         <ul class="col">
-          <li>Find weapons in the city. Better metals hit harder: iron, steel, gold, diamond.</li>
-          <li>Armor blocks the next 3 hits. Hearts heal you.</li>
-          <li>Every 10 kills in a row: +50. A wave with no hits: +200.</li>
-          <li>A boss shows up every 10 waves!</li>
+          <li>You start with a sword. Beat enemies for coins and buy weapons, upgrades, armor and pets in the shop.</li>
+          <li>Hearts heal 10. Shields block a hit. Potions heal to full.</li>
+          <li>Bosses come every 10 waves and drop runes. Every 100 waves: THREE bosses!</li>
+          <li>Big slimes split in two when you beat them.</li>
         </ul>
       </div>
       <button class="btn" data-nav data-action="back">BACK</button>
@@ -118,7 +130,13 @@
     <div id="touch">
       <div id="stick"><div id="knob"></div></div>
       <div id="wbtns">
-        <button data-w="1">1</button><button data-w="2">2</button><button data-w="3">3</button><button data-w="4">4</button><button data-w="5">5</button>
+        <button data-w="1">1</button><button data-w="2">2</button><button data-w="3">3</button><button data-w="4">4</button><button data-w="5">5</button><button data-w="6">6</button><button data-w="7">7</button>
+      </div>
+      <div id="abtns">
+        <button data-key="KeyB">SHOP</button><button data-key="KeyH">POTION</button><button data-key="ShiftLeft">DASH</button>
+      </div>
+      <div id="rbtns">
+        <button data-key="KeyZ">Z</button><button data-key="KeyX">X</button><button data-key="KeyC">C</button><button data-key="KeyV">V</button>
       </div>
       <button id="btnAttack">HIT</button>
       <button id="btnPause" aria-label="Pause">II</button>
@@ -132,10 +150,13 @@
   <script src="js/art.js"></script>
   <script src="js/weapons.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/runes.js"></script>
+  <script src="js/pets.js"></script>
   <script src="js/enemies.js"></script>
   <script src="js/waves.js"></script>
   <script src="js/scoring.js"></script>
   <script src="js/leaderboard.js"></script>
+  <script src="js/shop.js"></script>
   <script src="js/touch.js"></script>
   <script src="js/main.js"></script>
 </body>

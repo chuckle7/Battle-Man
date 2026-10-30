@@ -54,6 +54,14 @@ const Touch = (() => {
     });
   }
 
+  // Shop, potion, dash and rune buttons press the same keys as the keyboard.
+  for (const b of document.querySelectorAll('#abtns button, #rbtns button')) {
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      Input.virtualPress(b.dataset.key);
+    });
+  }
+
   document.getElementById('btnPause').addEventListener('pointerdown', e => {
     e.preventDefault();
     Game.pause();
