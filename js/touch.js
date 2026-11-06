@@ -47,14 +47,7 @@ const Touch = (() => {
   });
   for (const ev of ['pointerup', 'pointercancel']) attack.addEventListener(ev, () => Input.setVirtualAttack(false));
 
-  for (const b of document.querySelectorAll('#wbtns button')) {
-    b.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      Input.virtualPress('Digit' + b.dataset.w);
-    });
-  }
-
-  // Shop, potion, dash and rune buttons press the same keys as the keyboard.
+  // Shop, potion and rune buttons press the same keys as the keyboard.
   for (const b of document.querySelectorAll('#abtns button, #rbtns button')) {
     b.addEventListener('pointerdown', e => {
       e.preventDefault();

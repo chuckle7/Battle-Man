@@ -1,13 +1,12 @@
-// The player: movement, health, shields, armor, weapons, dash, potions and attacks.
-const MAX_SHIELDS = 3;
+// The player: movement, health, shields, armor, the weapon in hand, potions and attacks.
 const MAX_POTIONS = 5;
-const DASH = { time: 0.16, mult: 3.6, cooldown: 1.2 };
-// Shop armor takes this much off every hit: none, iron, gold, diamond.
+// Shop armor takes this much off every hit.
 const ARMOR_TIERS = [
   { name: 'No armor', cut: 0, color: null },
   { name: 'Iron Armor', cut: 0.2, color: '#c4ccd4' },
   { name: 'Gold Armor', cut: 0.35, color: '#ffd23f' },
   { name: 'Diamond Armor', cut: 0.5, color: '#7ff7ff' },
+  { name: 'Netherite Armor', cut: 0.65, color: '#5a4f66' },
 ];
 
 class Player {
@@ -19,18 +18,16 @@ class Player {
     this.baseSpeed = 190;
     this.maxHealth = 100;
     this.health = 100;
-    this.shields = 0; // hits left before the shield breaks
+    this.shields = 0; // each one blocks a hit, and there is no limit
     this.armor = 0; // index into ARMOR_TIERS
     this.coins = 0;
     this.potions = 0;
     this.speedLevel = 0;
     this.rateLevel = 0;
-    this.hasDash = false;
-    this.dashCd = 0;
-    this.dashT = 0;
+    this.chill = 0; // ice arrows slow you down for a moment
     this.facing = { x: 1, y: 0 };
     this.owned = { sword: 0 }; // weapon id -> upgrade level 0..3
-    this.weapon = 'sword';
+    this.weapon = 'sword'; // the one weapon in your hand
     this.cooldown = 0;
     this.invuln = 0;
     this.swing = null;
@@ -38,28 +35,15 @@ class Player {
     this.walkT = 0;
   }
 
-  get speed() { return this.baseSpeed * (1 + this.speedLevel * 0.1); }
+  get speed() { return this.baseSpeed * (1 + this.speedLevel * 0.1) * (this.chill > 0 ? 0.55 : 1); }
   get rateMult() { return 1 - this.rateLevel * 0.1; }
 
   update(dt, run) {
     const m = Input.move();
     const len = Math.hypot(m.x, m.y);
     this.moving = len > 0.15;
-    if (this.moving) this.facing = { x: m.x / len, y: m.y / len };
-
-    this.dashCd -= dt;
-    if (this.hasDash && Input.dashPressed() && this.dashCd <= 0) {
-      this.dashT = DASH.time;
-      this.dashCd = DASH.cooldown;
-      this.invuln = Math.max(this.invuln, DASH.time + 0.1);
-      Sound.play('dash');
-    }
-    if (this.dashT > 0) {
-      this.dashT -= dt;
-      this.x += this.facing.x * this.speed * DASH.mult * dt;
-      this.y += this.facing.y * this.speed * DASH.mult * dt;
-      if (Math.random() < 0.8) run.particles.push({ x: this.x, y: this.y + 10, vx: 0, vy: 0, life: 0.25, size: 6, color: '#ffffff' });
-    } else if (this.moving) {
+    if (this.moving) {
+      this.facing = { x: m.x / len, y: m.y / len };
       this.x += m.x * this.speed * dt;
       this.y += m.y * this.speed * dt;
       this.walkT += dt;
@@ -67,11 +51,12 @@ class Player {
     this.x = Math.max(WORLD.x0, Math.min(WORLD.x1, this.x));
     this.y = Math.max(WORLD.y0, Math.min(WORLD.y1, this.y));
 
-    for (const w of Weapons.list) {
-      if (Input.wasPressed('Digit' + w.key) || Input.wasPressed('Numpad' + w.key)) this.equip(w.id, run);
-    }
-    if (Input.wasPressed('KeyH')) this.drinkPotion(run);
+    if (Input.wasPressed('ControlLeft') || Input.wasPressed('ControlRight')) this.drinkPotion(run);
 
+    this.chill -= dt;
+    if (this.chill > 0 && Math.random() < 0.3) {
+      run.particles.push({ x: this.x + (Math.random() - 0.5) * 24, y: this.y, vx: 0, vy: -30, life: 0.3, size: 4, color: '#bfefff' });
+    }
     this.cooldown -= dt;
     this.invuln -= dt;
     if (this.swing) {
@@ -79,18 +64,6 @@ class Player {
       if (this.swing.t >= this.swing.dur) this.swing = null;
     }
     if (Input.attackHeld() && this.cooldown <= 0) this.attack(run);
-  }
-
-  equip(id, run) {
-    if (this.owned[id] === undefined) {
-      run.text(this.x, this.y - 40, 'BUY IT IN THE SHOP', '#d9d6f0', 8);
-      return;
-    }
-    if (this.weapon !== id) {
-      this.weapon = id;
-      this.swing = null;
-      Sound.play('select');
-    }
   }
 
   drinkPotion(run) {
@@ -109,26 +82,52 @@ class Player {
     Sound.play('heal');
   }
 
+  boomerangOut(run) {
+    return run.projectiles.some(p => p.kind === 'boomerang');
+  }
+
   attack(run) {
     const w = Weapons.byId(this.weapon);
     const dmg = Weapons.damage(w, this.owned[w.id]) * run.runes.damageMult();
     const fx = this.facing.x, fy = this.facing.y;
-    this.cooldown = w.cooldown * this.rateMult;
+    this.cooldown = w.cooldown * this.rateMult * run.runes.rateMult();
 
     if (w.type === 'ranged') {
-      const kind = w.id === 'wand' ? 'fire' : w.id === 'bombs' ? 'bomb' : 'arrow';
+      const kind = w.shot;
       run.projectiles.push({
         owner: 'player', kind,
         x: this.x + fx * 20, y: this.y + 4 + fy * 20,
         vx: fx * w.projSpeed, vy: fy * w.projSpeed,
-        life: w.range / w.projSpeed, dmg, r: kind === 'fire' ? 7 : kind === 'bomb' ? 8 : 5, blast: w.blast,
+        life: w.range / w.projSpeed, dmg, r: kind === 'arrow' ? 5 : kind === 'bomb' ? 8 : 7,
+        blast: w.blast, freeze: w.freeze,
       });
       this.swing = { t: 0, dur: 0.1 };
-      Sound.play(kind === 'fire' ? 'fire' : kind === 'bomb' ? 'throw' : 'bow');
+      Sound.play({ fire: 'fire', bomb: 'throw', ice: 'freeze', arrow: 'bow' }[kind]);
       return;
     }
 
-    this.swing = { t: 0, dur: w.id === 'spear' ? 0.18 : w.id === 'axe' ? 0.22 : 0.16 };
+    if (w.type === 'zap') {
+      run.zap(this.x + fx * 22, this.y + 4 + fy * 22, w.chain, dmg, w.range, fx, fy);
+      this.swing = { t: 0, dur: 0.12 };
+      Sound.play('zap');
+      return;
+    }
+
+    if (w.type === 'boomerang') {
+      // Only one boomerang flies at a time. It hurts on the way out and on the way back.
+      if (this.boomerangOut(run)) { this.cooldown = 0.05; return; }
+      run.projectiles.push({
+        owner: 'player', kind: 'boomerang', weapon: w.id, level: this.owned[w.id],
+        x: this.x + fx * 20, y: this.y + 4 + fy * 20,
+        vx: fx * w.projSpeed, vy: fy * w.projSpeed, speed: w.projSpeed,
+        out: w.range / w.projSpeed, t: 0, back: false, hit: new Set(), spin: 0,
+        life: 6, dmg, r: 14,
+      });
+      Sound.play('throw');
+      return;
+    }
+
+    this.swing = { t: 0, dur: w.id === 'spear' ? 0.18 : w.id === 'whip' ? 0.24 : w.id === 'axe' ? 0.22 : 0.16 };
     for (const e of run.enemies) {
       if (e.dead) continue;
       const dx = e.x - this.x, dy = e.y - this.y;
@@ -140,7 +139,7 @@ class Player {
       }
       run.damageEnemy(e, dmg, d ? dx / d : fx, d ? dy / d : fy);
     }
-    Sound.play(w.id === 'mace' || w.id === 'axe' ? 'smash' : 'swing');
+    Sound.play(w.id === 'mace' || w.id === 'axe' ? 'smash' : w.id === 'whip' ? 'whip' : 'swing');
   }
 
   // Returns true when the hit landed (false while blinking after a previous hit).
@@ -182,26 +181,33 @@ class Player {
   }
 
   draw(g, run) {
-    const invis = run.runes.isActive('invis');
-    if (invis) g.globalAlpha = 0.3;
-    else if (this.invuln > 0 && this.dashT <= 0 && Math.floor(this.invuln * 14) % 2 === 0) g.globalAlpha = 0.45;
+    if (this.invuln > 0 && Math.floor(this.invuln * 14) % 2 === 0) g.globalAlpha = 0.45;
     const flip = this.facing.x < -0.1;
     const bob = this.moving ? Math.round(Math.abs(Math.sin(this.walkT * 12)) * 3) : 0;
-    const img = run.runes.isActive('netherite') ? Art.netherite(flip) : Art.player(this.skin, flip);
+    const skin = run.runes.isActive('netherite');
+    const img = skin ? Art.netherite(flip) : Art.player(this.skin, flip);
     const behind = this.facing.y < -0.5;
     const top = Math.round(this.y - img.height / 2 - bob);
 
-    if (behind) this.drawWeapon(g);
+    if (run.runes.isActive('rage')) {
+      g.fillStyle = 'rgba(255, 59, 59, 0.3)';
+      g.beginPath();
+      g.ellipse(this.x, this.y, 30, 34, 0, 0, Math.PI * 2);
+      g.fill();
+      if (Math.random() < 0.5) run.particles.push({ x: this.x + (Math.random() - 0.5) * 30, y: this.y + 10, vx: 0, vy: -90, life: 0.3, size: 4, color: Math.random() < 0.5 ? '#ff3b3b' : '#ffe14a' });
+    }
+
+    if (behind) this.drawWeapon(g, run);
     g.drawImage(img, Math.round(this.x - img.width / 2), top);
     // Shop armor shows as a colored chest plate.
     const plate = ARMOR_TIERS[this.armor].color;
-    if (plate && !run.runes.isActive('netherite')) {
+    if (plate && !skin) {
       g.fillStyle = plate;
       g.fillRect(Math.round(this.x - 15), top + 24, 30, 9);
-      g.fillStyle = 'rgba(255,255,255,0.6)';
+      g.fillStyle = this.armor === 4 ? '#b48cff' : 'rgba(255,255,255,0.6)';
       g.fillRect(Math.round(this.x - 12), top + 25, 6, 3);
     }
-    if (!behind) this.drawWeapon(g);
+    if (!behind) this.drawWeapon(g, run);
 
     if (this.shields > 0) {
       g.strokeStyle = 'rgba(127, 208, 255, 0.75)';
@@ -213,8 +219,9 @@ class Player {
     g.globalAlpha = 1;
   }
 
-  drawWeapon(g) {
+  drawWeapon(g, run) {
     const w = Weapons.byId(this.weapon);
+    if (w.type === 'boomerang' && this.boomerangOut(run)) return; // it's flying
     const icon = Weapons.icon(w, this.owned[w.id]);
     const base = Math.atan2(this.facing.y, this.facing.x);
     let ang = base;
@@ -222,10 +229,11 @@ class Player {
     if (this.swing) {
       const p = this.swing.t / this.swing.dur;
       if (w.id === 'spear') dist = 20 + Math.sin(p * Math.PI) * 44;
+      else if (w.id === 'whip') this.drawLash(g, base, p, w.range);
       else if (w.type === 'melee') ang = base - 1.1 + 2.2 * p;
       else dist = 20 - Math.sin(p * Math.PI) * 4;
 
-      if (w.type === 'melee' && w.id !== 'spear') {
+      if (w.type === 'melee' && w.id !== 'spear' && w.id !== 'whip') {
         g.strokeStyle = 'rgba(255, 255, 255, 0.7)';
         g.lineWidth = w.id === 'mace' || w.id === 'axe' ? 8 : 5;
         g.beginPath();
@@ -238,5 +246,24 @@ class Player {
     g.rotate(w.id === 'bow' ? ang : w.id === 'bombs' ? 0 : ang + Math.PI / 4);
     g.drawImage(icon, -icon.width / 2, -icon.height / 2);
     g.restore();
+  }
+
+  // The whip snaps out in a wavy line and back.
+  drawLash(g, base, p, range) {
+    const reach = Math.sin(p * Math.PI) * range;
+    const cx = Math.cos(base), cy = Math.sin(base);
+    const sx = this.x + cx * 20, sy = this.y + 4 + cy * 20;
+    g.strokeStyle = '#4a3426';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(sx, sy);
+    for (let i = 1; i <= 10; i++) {
+      const f = i / 10;
+      const wave = Math.sin(f * 9 - p * 12) * 8 * (1 - f * 0.5);
+      g.lineTo(sx + cx * reach * f - cy * wave, sy + cy * reach * f + cx * wave);
+    }
+    g.stroke();
+    g.fillStyle = '#ffe14a';
+    g.fillRect(Math.round(sx + cx * reach - 3), Math.round(sy + cy * reach - 3), 6, 6);
   }
 }

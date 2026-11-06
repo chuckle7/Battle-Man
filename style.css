@@ -63,10 +63,9 @@ html, body {
 body[data-state="title"] #title,
 body[data-state="pause"] #pause,
 body[data-state="over"] #over,
-body[data-state="leaderboard"] #leaderboard,
 body[data-state="howto"] #howto { display: flex; }
 
-#pause, #over, #leaderboard, #howto { background: rgba(18, 15, 31, 0.7); }
+#pause, #over, #howto { background: rgba(18, 15, 31, 0.7); }
 
 h1, h2, h3 { margin: 0; font-weight: normal; }
 h2 { font-size: 28px; color: var(--edge); text-shadow: 3px 3px 0 var(--ink); }
@@ -105,7 +104,7 @@ h3 { font-size: 14px; color: var(--edge); margin-bottom: 8px; }
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 110px;
+  min-width: 170px;
   min-height: 84px;
   font-size: 12px;
 }
@@ -143,7 +142,7 @@ button { font-family: var(--font); cursor: pointer; }
 
 .btnrow { display: flex; gap: 14px; justify-content: center; }
 
-/* ---------- Game over and leaderboard ---------- */
+/* ---------- Game over and how to play ---------- */
 .cols { display: flex; gap: 28px; align-items: flex-start; }
 .col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 
@@ -151,31 +150,24 @@ button { font-family: var(--font); cursor: pointer; }
 .final b { font-size: 32px; color: #7ff7ff; text-shadow: 3px 3px 0 var(--ink); }
 .stats { margin: 0; font-size: 10px; color: var(--muted); line-height: 1.6; }
 
-#nameForm { display: flex; flex-direction: column; gap: 8px; align-items: center; }
-#nameForm label { font-size: 10px; line-height: 1.6; color: var(--edge); }
-.name-row { display: flex; gap: 8px; }
-#nameInput {
-  width: 200px;
-  padding: 8px;
-  font-family: var(--font);
-  font-size: 12px;
-  border: 3px solid var(--ink);
-  background: #fff;
-  color: var(--ink);
-  text-transform: none;
-  -webkit-user-select: text;
-  user-select: text;
-}
-.error { margin: 0; min-height: 10px; font-size: 9px; color: var(--danger); }
+.newbest { margin: 0; font-size: 16px; color: var(--edge); text-shadow: 3px 3px 0 var(--ink); animation: blink 0.8s steps(2, start) infinite; }
 
-.board { border-collapse: collapse; font-size: 10px; background: var(--panel); border: 3px solid var(--ink); }
-.board td { padding: 4px 10px; text-align: left; }
-.board td.num { text-align: right; color: var(--muted); }
-.board td.score { text-align: right; color: #7ff7ff; }
-.board td.date { color: var(--muted); font-size: 8px; }
-.board tr.me td { background: rgba(255, 210, 63, 0.3); }
-.board td.empty { text-align: center; color: var(--muted); padding: 16px; }
-.board.wide { font-size: 11px; min-width: 520px; }
+/* High score, top right of the title screen. */
+.hiscore {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 3px solid var(--ink);
+  font-size: 8px;
+  color: var(--muted);
+}
+.hiscore b { font-size: 16px; font-weight: normal; color: #7ff7ff; text-shadow: 2px 2px 0 var(--ink); }
 
 .howto ul { list-style: none; margin: 0; padding: 14px; width: 380px; background: var(--panel); border: 3px solid var(--ink); align-items: flex-start; text-align: left; }
 .howto li { font-size: 10px; line-height: 1.7; }
@@ -219,16 +211,6 @@ body.touch[data-state="play"] #touch { display: block; }
   background: rgba(255, 107, 107, 0.85);
   color: var(--ink);
   font-size: 16px;
-}
-#wbtns { position: absolute; right: 172px; bottom: 30px; display: flex; flex-direction: column; gap: 6px; }
-#wbtns button {
-  width: 44px;
-  height: 30px;
-  border: 3px solid var(--ink);
-  background: rgba(255, 210, 63, 0.8);
-  color: var(--ink);
-  font-size: 11px;
-  pointer-events: auto;
 }
 #btnPause {
   position: absolute;
@@ -283,25 +265,26 @@ body[data-state="shop"] #shop { display: flex; }
 .coins b { font-size: 18px; color: var(--edge); font-weight: normal; }
 .coin-dot { width: 14px; height: 14px; background: var(--edge); border: 3px solid var(--ink); }
 
-#shopGrid { display: grid; grid-template-columns: repeat(6, 142px); gap: 8px; }
+#shopGrid { display: grid; grid-template-columns: repeat(8, 108px); gap: 8px; }
 .card {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  height: 118px;
-  padding: 6px 4px;
+  height: 116px;
+  padding: 5px 3px;
   border: 3px solid var(--ink);
   background: var(--panel);
   color: var(--text);
   outline: 3px solid transparent;
 }
-.card img { width: 48px; height: 48px; image-rendering: pixelated; object-fit: contain; }
-.card .cname { font-size: 8px; color: var(--edge); }
+.card img { width: 40px; height: 40px; image-rendering: pixelated; object-fit: contain; }
+.card .cname { font-size: 7px; line-height: 1.3; color: var(--edge); }
 .card .cinfo { font-size: 6px; line-height: 1.5; color: var(--muted); flex: 1; }
 .card .cprice { font-size: 9px; color: #7ff7ff; }
 .card.poor .cprice { color: var(--danger); }
 .card.done { opacity: 0.45; }
 .card.done .cprice { color: var(--muted); }
+.card.hand { border-color: var(--edge); }
 .card.focus, .card:hover { outline-color: var(--focus); }
-#wbtns { flex-wrap: wrap-reverse; height: 140px; }
+

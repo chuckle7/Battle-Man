@@ -4,7 +4,7 @@ const Input = (() => {
   const held = new Set();
   const pressed = new Set();
   const virtual = { x: 0, y: 0, attack: false };
-  const BLOCK_DEFAULT = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter'];
+  const BLOCK_DEFAULT = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'NumpadEnter'];
 
   function isTyping(e) {
     const t = e.target;
@@ -43,7 +43,6 @@ const Input = (() => {
     },
 
     attackHeld: () => held.has('Space') || virtual.attack,
-    dashPressed: () => pressed.has('ShiftLeft') || pressed.has('ShiftRight'),
 
     // Called once after every fixed update step.
     endStep() { pressed.clear(); },

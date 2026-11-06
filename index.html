@@ -17,6 +17,7 @@
 
     <!-- Title screen -->
     <section id="title" class="panel">
+      <div class="hiscore">HIGH SCORE<b id="titleBest">0000000</b></div>
       <h1 class="logo">BATTLE<span>MAN</span></h1>
       <p class="blink" id="pressStart">PRESS ENTER</p>
 
@@ -40,7 +41,6 @@
 
       <button class="btn big" data-nav data-action="start">START</button>
       <div class="btnrow">
-        <button class="btn" data-nav data-action="leaderboard">LEADERBOARD</button>
         <button class="btn" data-nav data-action="howto">HOW TO PLAY</button>
       </div>
       <p class="hint">UP/DOWN choose &middot; LEFT/RIGHT change &middot; ENTER start</p>
@@ -54,52 +54,26 @@
       <button class="btn" data-nav data-action="quit">QUIT TO TITLE</button>
     </section>
 
-    <!-- Shop, between waves -->
+    <!-- Shop: open it any time with Enter -->
     <section id="shop" class="panel">
       <div class="shop-head">
         <h2>SHOP</h2>
         <p class="coins"><span class="coin-dot"></span><b id="shopCoins">0</b> coins</p>
       </div>
       <div id="shopGrid"></div>
-      <button class="btn" data-nav data-action="shopDone">DONE (B)</button>
+      <button class="btn" data-nav data-action="shopDone">DONE (Esc)</button>
     </section>
 
     <!-- Game over -->
     <section id="over" class="panel">
       <h2>GAME OVER</h2>
-      <div class="cols">
-        <div class="col">
-          <p class="final">SCORE<b id="finalScore">0</b></p>
-          <p class="stats" id="finalStats"></p>
-          <form id="nameForm" autocomplete="off">
-            <label for="nameInput">NEW TOP 10 SCORE!<br>Type a nickname:</label>
-            <div class="name-row">
-              <input id="nameInput" maxlength="12" spellcheck="false" autocapitalize="off" placeholder="3-12 letters">
-              <button type="submit" class="btn small">SAVE</button>
-            </div>
-            <p id="nameError" class="error" role="alert"></p>
-          </form>
-          <p id="notTop" class="stats">Not in the top 10 this time. Try again!</p>
-          <div class="btnrow">
-            <button class="btn" data-nav data-action="again">PLAY AGAIN</button>
-            <button class="btn" data-nav data-action="title">TITLE</button>
-          </div>
-        </div>
-        <div class="col">
-          <h3>TOP 10</h3>
-          <table class="board"><tbody id="overBoard"></tbody></table>
-        </div>
-      </div>
-    </section>
-
-    <!-- Leaderboard -->
-    <section id="leaderboard" class="panel">
-      <h2>LEADERBOARD</h2>
-      <p class="hint">Scores are saved on this device only.</p>
-      <table class="board wide"><tbody id="mainBoard"></tbody></table>
+      <p class="final">SCORE<b id="finalScore">0</b></p>
+      <p id="newBest" class="newbest">NEW HIGH SCORE!</p>
+      <p id="bestLine" class="stats"></p>
+      <p class="stats" id="finalStats"></p>
       <div class="btnrow">
-        <button class="btn" data-nav data-action="back">BACK</button>
-        <button class="btn danger" data-nav data-action="reset">RESET SCORES</button>
+        <button class="btn" data-nav data-action="again">PLAY AGAIN</button>
+        <button class="btn" data-nav data-action="title">TITLE</button>
       </div>
     </section>
 
@@ -109,18 +83,17 @@
       <div class="cols howto">
         <ul class="col">
           <li><b>Arrows</b> move &middot; <b>Space</b> attack</li>
-          <li><b>1 - 7</b> switch weapon</li>
-          <li><b>B</b> shop (between waves)</li>
-          <li><b>H</b> drink a health potion</li>
-          <li><b>Shift</b> dash (buy it first)</li>
-          <li><b>Z X C V</b> use runes</li>
+          <li><b>Enter</b> open the shop</li>
+          <li><b>Ctrl</b> drink a health potion</li>
+          <li><b>Z X C V B</b> use runes</li>
           <li><b>Esc</b> pause &middot; <b>M</b> mute</li>
+          <li>You hold one weapon. Buy and equip weapons in the shop.</li>
         </ul>
         <ul class="col">
-          <li>You start with a sword. Beat enemies for coins and buy weapons, upgrades, armor and pets in the shop.</li>
-          <li>Hearts heal 10. Shields block a hit. Potions heal to full.</li>
-          <li>Bosses come every 10 waves and drop runes. Every 100 waves: THREE bosses!</li>
-          <li>Big slimes split in two when you beat them.</li>
+          <li>Beat enemies for coins. Buy weapons, upgrades, armor and pets in the shop.</li>
+          <li>Hearts heal 10. Shields block a hit, and you can stack as many as you find.</li>
+          <li>Enemies get stronger every wave. Bosses drop runes.</li>
+          <li>Watch out for boomers: they blow up when they get close!</li>
         </ul>
       </div>
       <button class="btn" data-nav data-action="back">BACK</button>
@@ -129,14 +102,11 @@
     <!-- Touch controls -->
     <div id="touch">
       <div id="stick"><div id="knob"></div></div>
-      <div id="wbtns">
-        <button data-w="1">1</button><button data-w="2">2</button><button data-w="3">3</button><button data-w="4">4</button><button data-w="5">5</button><button data-w="6">6</button><button data-w="7">7</button>
-      </div>
       <div id="abtns">
-        <button data-key="KeyB">SHOP</button><button data-key="KeyH">POTION</button><button data-key="ShiftLeft">DASH</button>
+        <button data-key="Enter">SHOP</button><button data-key="ControlLeft">POTION</button>
       </div>
       <div id="rbtns">
-        <button data-key="KeyZ">Z</button><button data-key="KeyX">X</button><button data-key="KeyC">C</button><button data-key="KeyV">V</button>
+        <button data-key="KeyZ">Z</button><button data-key="KeyX">X</button><button data-key="KeyC">C</button><button data-key="KeyV">V</button><button data-key="KeyB">B</button>
       </div>
       <button id="btnAttack">HIT</button>
       <button id="btnPause" aria-label="Pause">II</button>
@@ -155,7 +125,6 @@
   <script src="js/enemies.js"></script>
   <script src="js/waves.js"></script>
   <script src="js/scoring.js"></script>
-  <script src="js/leaderboard.js"></script>
   <script src="js/shop.js"></script>
   <script src="js/touch.js"></script>
   <script src="js/main.js"></script>

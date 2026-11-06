@@ -1,31 +1,45 @@
 // Runes are found by beating bosses (and now and then from other enemies).
 // Each one is used with its key, lasts a few seconds, then needs to recharge.
 const RUNES = [
-  { id: 'netherite', key: 'Z', name: 'Netherite Skin', desc: 'Take no damage, hit 50% harder', color: '#b48cff', stone: '#3a3340' },
+  { id: 'netherite', key: 'Z', name: 'Netherite Skin', desc: 'Take no damage, hit harder', color: '#b48cff', stone: '#3a3340' },
   { id: 'meteor', key: 'X', name: 'Meteor Rain', desc: 'Meteors smash the enemies', color: '#ff7a1a', stone: '#6b2b1a' },
-  { id: 'invis', key: 'C', name: 'Invisibility', desc: 'Enemies lose track of you', color: '#ffffff', stone: '#6f6a8a' },
-  { id: 'freeze', key: 'V', name: 'Time Freeze', desc: 'Enemies and arrows stop', color: '#7ff7ff', stone: '#1f4f7a' },
+  { id: 'freeze', key: 'C', name: 'Time Freeze', desc: 'Enemies and arrows stop', color: '#7ff7ff', stone: '#1f4f7a' },
+  { id: 'shields', key: 'V', name: 'Rune of Shields', desc: 'Get a stack of shields', color: '#5cb8ff', stone: '#23366e' },
+  { id: 'rage', key: 'B', name: 'Rune of Rage', desc: 'Attack twice as fast and hit harder', color: '#ff3b3b', stone: '#5a1a1a' },
 ];
 const RUNE_BASE = { duration: 5, cooldown: 40 };
-const RUNE_UPGRADE = { duration: 2, cooldown: 8, max: 3 };
+const RUNE_UPGRADE = { duration: 2, cooldown: 8, power: 0.4, max: 3 };
 const METEOR = { every: 0.3, fall: 0.55, dmg: 40, radius: 55 };
+const RUNE_SHIELDS = 3;
 
 class Runes {
   constructor() {
     this.owned = {}; // id -> { active, cd }
     this.durLevel = 0;
     this.cdLevel = 0;
+    this.powerLevel = 0;
     this.meteorT = 0;
     this.meteors = [];
   }
 
   get duration() { return RUNE_BASE.duration + this.durLevel * RUNE_UPGRADE.duration; }
   get cooldown() { return RUNE_BASE.cooldown - this.cdLevel * RUNE_UPGRADE.cooldown; }
+  // Rune Power from the shop makes every rune stronger: 1, 1.4, 1.8, 2.2.
+  get power() { return 1 + this.powerLevel * RUNE_UPGRADE.power; }
 
   has(id) { return !!this.owned[id]; }
   isActive(id) { return !!this.owned[id] && this.owned[id].active > 0; }
-  damageMult() { return this.isActive('netherite') ? 1.5 : 1; }
   missing() { return RUNES.filter(r => !this.owned[r.id]); }
+
+  damageMult() {
+    let m = 1;
+    if (this.isActive('netherite')) m *= 1 + 0.5 * this.power;
+    if (this.isActive('rage')) m *= 1 + 0.5 * this.power;
+    return m;
+  }
+
+  // Rage halves the wait between attacks.
+  rateMult() { return this.isActive('rage') ? 0.5 : 1; }
 
   give(id) {
     this.owned[id] = { active: 0, cd: 0 };
@@ -39,9 +53,15 @@ class Runes {
       return;
     }
     if (r.active > 0 || r.cd > 0) return;
-    r.active = this.duration;
+    r.active = id === 'shields' ? 0.6 : this.duration;
     r.cd = this.cooldown;
-    run.banner(info.name.toUpperCase() + '!');
+    if (id === 'shields') {
+      const n = Math.round(RUNE_SHIELDS * this.power);
+      run.player.shields += n;
+      run.banner(`+${n} SHIELDS!`);
+    } else {
+      run.banner(info.name.toUpperCase() + '!');
+    }
     run.burst(run.player.x, run.player.y, [info.color, '#ffffff'], 24, 200, 6);
     Sound.play('rune');
   }
@@ -68,7 +88,7 @@ class Runes {
     for (const m of this.meteors) {
       m.t -= dt;
       if (m.t > 0) continue;
-      run.explode(m.x, m.y, METEOR.radius, METEOR.dmg);
+      run.explode(m.x, m.y, METEOR.radius, METEOR.dmg * this.power);
     }
     this.meteors = this.meteors.filter(m => m.t > 0);
   }

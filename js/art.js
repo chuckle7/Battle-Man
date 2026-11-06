@@ -136,6 +136,140 @@ const Art = (() => {
       '...kpppkkpppk...',
       '...kkkkkkkkkk...',
     ],
+    // Skeleton bosses wear a crown: y crown, o bone.
+    skelboss: [
+      '....y.y..y.y....',
+      '....yyyyyyyy....',
+      '.....kkkkkk.....',
+      '....kooooook....',
+      '...kooooooook...',
+      '...kokkookkok...',
+      '...kokkookkok...',
+      '...koookkoook...',
+      '....kokokokk....',
+      '.....kkkkkk.....',
+      '....kokkkkok....',
+      '...ookoooookoo..',
+      '...o.kkkkkk.o...',
+      '.....kooook.....',
+      '.....ko..ok.....',
+      '.....ko..ok.....',
+      '.....ko..ok.....',
+      '....kkk..kkk....',
+    ],
+    // Spiders: b body, r eyes. Two frames for the legs.
+    spider: [
+      'k...kkkkkk...k',
+      '.k.kbbbbbbk.k.',
+      '..kbbbbbbbbk..',
+      'kkkbrbbbbrbkkk',
+      '..kbbbbbbbbk..',
+      '.k.kbbbbbbk.k.',
+      'k..k.kkkk.k..k',
+      '..k........k..',
+    ],
+    spider2: [
+      '.k..kkkkkk..k.',
+      'k..kbbbbbbk..k',
+      '.kkbbbbbbbbkk.',
+      '..kbrbbbbrbk..',
+      'kkkbbbbbbbbkkk',
+      '...kbbbbbbk...',
+      '.kk.kkkkkk.kk.',
+      'k............k',
+    ],
+    // Shadow walkers are tall, with a glowing visor: d dark, c coat, v visor.
+    walker: [
+      '..kkkkkk..',
+      '.kddddddk.',
+      '.kdvvvvdk.',
+      '.kddddddk.',
+      '..kkkkkk..',
+      '.kcccccck.',
+      'kdkcccckdk',
+      'kdkcccckdk',
+      'kdkcccckdk',
+      'kdkcccckdk',
+      'kdkcccckdk',
+      '.k.kcck.k.',
+      '..kdkkdk..',
+      '..kdkkdk..',
+      '..kdkkdk..',
+      '..kdkkdk..',
+      '..kdkkdk..',
+      '.kkdkkdkk.',
+      '.kkkkkkkk.',
+    ],
+    // Boomers are walking bombs with a lit fuse: r body, h shine, e eyes, w fuse, y spark.
+    boomer: [
+      '.....yy.....',
+      '......w.....',
+      '....kkkk....',
+      '..kkrrrrkk..',
+      '.krrhrrrrrk.',
+      'krrhrrrrrrrk',
+      'krrekrrekrrk',
+      'krrrrrrrrrrk',
+      'krrrkkkkrrrk',
+      '.krrrrrrrrk.',
+      '..kkkkkkkk..',
+      '..kk....kk..',
+    ],
+    // The Void Dragon faces right: b body, w wing, l belly, y horn, e eye, m teeth.
+    dragon: [
+      '..........kkkk..............',
+      '.........kwwwwk.............',
+      '........kwwwwwwk........yk..',
+      '.......kwwwwwwwwk......kyk..',
+      '......kwwwwwwwwwk.....kbbbk.',
+      '.....kwwwkwwwkwwk....kbbebbk',
+      'kk..kwwk.kwwk.kk..kkbbbbbbbk',
+      'kbk..kkbbbbbbbbbbbbbbbbbbbmk',
+      '.kbkkbbbbbbbbbbbbbbbbbbbkkk.',
+      '..kbbbbbbbbbbllllllllbbbk...',
+      '...kkbbbbbbbllllllllbbk.....',
+      '.....kkbbbkkkkkkkkbbk.......',
+      '.......kbk......kbk.........',
+      '......kkkk.....kkkk.........',
+    ],
+    dragon2: [
+      '............................',
+      '............................',
+      '........................yk..',
+      '.......................kyk..',
+      '......................kbbbk.',
+      '.....................kbbebbk',
+      'kk.......kkkkkkk..kkbbbbbbbk',
+      'kbk..kkbbwwwwwwwkbbbbbbbbbmk',
+      '.kbkkbbbkwwwwwwwwkbbbbbbkkk.',
+      '..kbbbbbbkwwwwwwwwkbbbbk....',
+      '...kkbbbbbkwwwwwkkkkbbk.....',
+      '.....kkbbbkkkkkkkkbbk.......',
+      '.......kbk......kbk.........',
+      '......kkkk.....kkkk.........',
+    ],
+    // Water turtle: s shell, a shell pattern, d shell rim, b skin, e eye.
+    turtle: [
+      '..kkkkkk......',
+      '.ksasasak..kk.',
+      'ksasasasakkbbk',
+      'ksssssssssbbek',
+      'kddddddddkbbbk',
+      '.kbkkkkkkbkkk.',
+      '.kkk....kkk...',
+    ],
+    // Lightning hawk: b body, w belly, a wing, e eye, y beak and talons.
+    hawk: [
+      '........kk..',
+      '.......kbbk.',
+      '......kbbeyk',
+      'kk...kbbbbk.',
+      'kaak.kbbbbk.',
+      '.kaaakbwwbk.',
+      '..kaaaawwbk.',
+      '...kkkbbbk..',
+      '.....kyky...',
+    ],
   };
 
   // 8x8 icons. Blades point up-right, so a 45 degree turn lines them up with a direction.
@@ -230,15 +364,35 @@ const Art = (() => {
       '.mmmmmm.',
       '..mmmm..',
     ],
-    dash: [
-      '........',
-      'w..w..w.',
-      '.w..w..w',
-      '..w..w..',
-      '.w..w..w',
-      'w..w..w.',
-      '........',
-      '........',
+    whip: [
+      '.hhhh...',
+      'h....h..',
+      'h.....h.',
+      '.h....h.',
+      '..hh.h..',
+      '....w...',
+      '...ww...',
+      '..ww....',
+    ],
+    boomerang: [
+      'smmmmmh.',
+      'mmmmmmh.',
+      'mm......',
+      'mm......',
+      'mm......',
+      'mm......',
+      'mm......',
+      'hh......',
+    ],
+    runepower: [
+      '..kkkk..',
+      '.kssssk.',
+      'ksxssxsk',
+      'ksxxxxsk',
+      'ksxssxsk',
+      'ksxssxsk',
+      '.kssssk.',
+      '..kkkk..',
     ],
     boots: [
       '..kkk...',
@@ -318,21 +472,29 @@ const Art = (() => {
     { name: 'Tide', colors: { h: '#1f6fe0', s: '#c98d5e', b: '#2fd0e8', c: '#173a7a', p: '#273050', w: '#151a2e' } },
     { name: 'Moss', colors: { h: '#2f9e3c', s: '#8a5a3c', b: '#9be15d', c: '#355e1e', p: '#5a3d22', w: '#2b1d10' } },
     { name: 'Spark', colors: { h: '#ffd23f', s: '#f1b98b', b: '#a14fe8', c: '#ffd23f', p: '#3b2470', w: '#1e1236' } },
+    { name: 'Frost', colors: { h: '#e8f6ff', s: '#f2d5c0', b: '#7ff7ff', c: '#3a7fbf', p: '#2a5fa0', w: '#bfefff' } },
   ];
 
   const ZOMBIE = { g: '#6fcf5a', d: '#4c9a3e', e: '#fff36b', t: '#8a5cc4', p: '#4a5a8a' };
   const SKELETON = { o: '#f4f1e6' };
+  const ICE_SKELETON = { o: '#a8e4ff' };
+  const SPIDER = { b: '#4a3a5a', r: '#ff3b3b' };
+  const WALKER = { d: '#2a3550', c: '#3d4a70', v: '#5cf2ff' };
+  const BOOMER = { r: '#ff5a3a', h: '#ffb08a', e: '#ffffff', w: '#c9c0b6', y: '#ffe14a' };
+  const DRAGON = { b: '#3a2d6e', w: '#38c8c8', l: '#8a7fd8', y: '#f4f1e6', e: '#ffe14a', m: '#ffffff' };
   const SLIME = { l: '#7be36b', d: '#4fae4a', w: '#e8ffe0' };
   const NETHERITE = { h: '#3a3340', s: '#5a5060', b: '#4a4250', c: '#b48cff', p: '#2e2834', w: '#1f1b24' };
   const PETS = {
     fox: { rows: 'pet', scale: 3, colors: { b: '#ff7a1a', w: '#fff0d6', a: '#ffe14a', e: '#1d1b26' } },
     yeti: { rows: 'yeti', scale: 3, colors: { b: '#e8f6ff', w: '#a8d8f0', a: '#7ff7ff', e: '#1f6fe0' } },
     dog: { rows: 'pet', scale: 3, colors: { b: '#a0703c', w: '#e0c290', a: '#7ed957', e: '#1d1b26' } },
+    turtle: { rows: 'turtle', scale: 3, colors: { s: '#2f8fd8', a: '#7fd0ff', d: '#1f5f9a', b: '#7be3b0', e: '#1d1b26' } },
+    hawk: { rows: 'hawk', scale: 3, colors: { b: '#3b4fb8', w: '#ffffff', a: '#ffe14a', e: '#ffffff', y: '#ffb02e' } },
   };
   const ITEM_COLORS = {
     potion: { r: '#ff4f7a', w: '#ffffff' },
     chest: { m: '#c4ccd4', w: '#ffffff' },
-    dash: { w: '#ffffff' },
+    runepower: { s: '#5a1a1a', x: '#ffe14a' },
     boots: { b: '#ff8a1f' },
     bolt: { y: '#ffe14a' },
     rune: { s: '#6f6a8a', x: '#7ff7ff' },
@@ -346,6 +508,11 @@ const Art = (() => {
     { name: 'Bone Baron', colors: { y: '#d9d9e8', r: '#5ce1e6', g: '#e8e4d4', e: '#5ce1e6', w: '#ffffff', t: '#4b3b8f', p: '#2b2440' } },
     { name: 'Smog Giant', colors: { y: '#9aa0b5', r: '#ffe14a', g: '#8fa3b8', e: '#ffe14a', w: '#ffffff', t: '#3d4a5c', p: '#2a3240' } },
     { name: 'Gravel Grump', colors: { y: '#ff914d', r: '#7ed957', g: '#c49a6c', e: '#ffffff', w: '#ffffff', t: '#6b8f3a', p: '#4a3a2a' } },
+  ];
+  const SKEL_BOSSES = [
+    { name: 'Skeleton King', colors: { o: '#f4f1e6', y: '#ffd23f' } },
+    { name: 'Frost Lich', colors: { o: '#a8e4ff', y: '#7ff7ff' } },
+    { name: 'Bone Tyrant', colors: { o: '#e8d4b0', y: '#ff5a3a' } },
   ];
 
   const cache = new Map();
@@ -585,6 +752,8 @@ const Art = (() => {
   return {
     SKINS,
     BOSSES,
+    SKEL_BOSSES,
+    SPRITES,
     LEVELS,
     Smoke,
     background,
@@ -592,6 +761,12 @@ const Art = (() => {
     netherite: flip => get('netherite', SPRITES.player, NETHERITE, 'n', 3, flip),
     zombie: (flip, flash, frame = 0) => get('zombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, ZOMBIE, 'z', 3, flip, flash),
     skeleton: (flip, flash) => get('skeleton', SPRITES.skeleton, SKELETON, 's', 3, flip, flash),
+    iceSkeleton: (flip, flash) => get('iceskeleton', SPRITES.skeleton, ICE_SKELETON, 'i', 3, flip, flash),
+    spider: (flip, flash, frame = 0) => get('spider' + frame, frame ? SPRITES.spider2 : SPRITES.spider, SPIDER, 'sp', 3, flip, flash),
+    walker: (flip, flash) => get('walker', SPRITES.walker, WALKER, 'w', 3, flip, flash),
+    boomer: (flip, flash) => get('boomer', SPRITES.boomer, BOOMER, 'b', 3, flip, flash),
+    dragon: (flip, flash, frame = 0) => get('dragon' + frame, frame ? SPRITES.dragon2 : SPRITES.dragon, DRAGON, 'd', 5, flip, flash),
+    skelboss: (i, flip, flash) => get('skelboss', SPRITES.skelboss, SKEL_BOSSES[i % SKEL_BOSSES.length].colors, i % SKEL_BOSSES.length, 5, flip, flash),
     slime: (flip, flash, scale) => get('slime', SPRITES.slime, SLIME, 'l', scale, flip, flash),
     pet: (type, flip, scale) => get('pet', SPRITES[PETS[type].rows], PETS[type].colors, type, scale || PETS[type].scale + (type === 'yeti' ? 1 : 0), flip),
     // Shop and HUD icons. color swaps the main color (armor metal, rune stone).
