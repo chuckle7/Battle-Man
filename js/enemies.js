@@ -6,9 +6,11 @@ const ENEMY_TYPES = {
   iceskeleton: { hp: 45, speed: 75, r: 14, points: 250, coins: 30, touch: 2 },
   slime: { hp: 30, speed: 70, r: 18, points: 100, coins: 8, touch: 2 },
   minislime: { hp: 10, speed: 95, r: 10, points: 50, coins: 3, touch: 2 },
-  spider: { hp: 14, speed: 125, r: 13, points: 100, coins: 10, touch: 2 },
-  walker: { hp: 40, speed: 70, r: 14, points: 200, coins: 20, touch: 4, shadow: 28 },
-  boomer: { hp: 24, speed: 85, r: 15, points: 150, coins: 15, touch: 0, blast: 12 },
+  lavazombie: { hp: 35, speed: 60, r: 15, points: 200, coins: 20, touch: 5 }, // leaves lava puddles behind
+  icezombie: { hp: 30, speed: 50, r: 15, points: 150, coins: 15, touch: 3 }, // touching one slows you down
+  lavaskeleton: { hp: 30, speed: 75, r: 14, points: 200, coins: 22, touch: 2 }, // shoots fireballs
+  healer: { hp: 30, speed: 65, r: 14, points: 300, coins: 30, touch: 1 }, // heals the mobs around it
+  blaze: { hp: 40, speed: 70, r: 15, points: 300, coins: 30, touch: 3, shadow: 34 }, // floats and shoots fireball volleys
   boss: { hp: 300, speed: 70, r: 38, points: 1000, coins: 200, touch: 10, boss: true, shadow: 44 },
   skelboss: { hp: 280, speed: 85, r: 34, points: 1200, coins: 250, touch: 8, boss: true, shadow: 46 },
   dragon: { hp: 2500, speed: 160, r: 52, points: 10000, coins: 2000, touch: 15, boss: true, shadow: 70 },
@@ -19,7 +21,10 @@ const ICE_ARROW_DAMAGE = 3;
 const BONE_DAMAGE = 5;
 const ROCK_DAMAGE = 10;
 const FIRE_DAMAGE = 8;
-const BOOM = { trigger: 70, fuse: 0.9, radius: 95 };
+const LAVA_BALL_DAMAGE = 4;
+const BLAZE_FIRE_DAMAGE = 3;
+const LAVA = { every: 1.1, life: 3.5, r: 18, dmg: 3 }; // lava zombie puddles
+const HEAL = { every: 3, range: 170, mob: 0.3, boss: 0.03 }; // healers heal this much of max health
 
 class Enemy {
   // mods: { speed, hp, dmg, coins } multipliers for this wave or boss.
@@ -41,15 +46,19 @@ class Enemy {
     this.ky = 0;
     this.flash = 0;
     this.slow = 0;
-    this.frozen = 0; // ice wand: can't move or attack
+    this.frozen = 0; // can't move or attack
     this.dead = false;
     this.flip = false;
     this.t = Math.random() * 10;
     this.shootCd = 1.5 + Math.random() * 1.5;
     this.strafe = Math.random() < 0.5 ? 1 : -1;
-    this.fuse = 0;
-    this.tpCd = 2 + Math.random() * 2;
     this.blink = 0;
+    this.lavaT = LAVA.every;
+    this.healCd = HEAL.every;
+    this.volley = 0; // blaze fireballs left in this volley
+    this.poison = 0; // seconds of poison left (from the snake pet)
+    this.poisonDps = 0;
+    this.poisonT = 0;
     if (this.boss) {
       this.bossIndex = bossIndex;
       this.level = Math.min(4, bossIndex);
@@ -73,6 +82,16 @@ class Enemy {
     this.flash -= dt;
     this.slow -= dt;
     this.blink -= dt;
+    if (this.poison > 0) {
+      this.poison -= dt;
+      this.poisonT -= dt;
+      if (this.poisonT <= 0) {
+        this.poisonT = 0.5;
+        run.damageEnemy(this, this.poisonDps * 0.5, 0, 0, 0, true);
+        run.burst(this.x, this.y - 6, ['#5ce65c', '#9b3fe8'], 3, 50, 4);
+        if (this.dead) return;
+      }
+    }
     if (this.frozen > 0) {
       this.frozen -= dt;
       this.kx = this.ky = 0;
@@ -82,8 +101,16 @@ class Enemy {
     let v = { vx: 0, vy: 0 };
 
     switch (this.type) {
-      case 'zombie':
+      case 'zombie': case 'icezombie':
         v = { vx: ux * speed, vy: uy * speed };
+        break;
+      case 'lavazombie':
+        v = { vx: ux * speed, vy: uy * speed };
+        this.lavaT -= dt;
+        if (this.lavaT <= 0) {
+          this.lavaT = LAVA.every;
+          run.hazards.push({ x: this.x, y: this.y + 10, life: LAVA.life, r: LAVA.r, dmg: LAVA.dmg * this.dmg });
+        }
         break;
       case 'slime': case 'minislime': {
         // Slimes hop: fast at the start of a hop, still in between.
@@ -91,22 +118,16 @@ class Enemy {
         v = { vx: ux * speed * hop * 1.8, vy: uy * speed * hop * 1.8 };
         break;
       }
-      case 'skeleton': case 'iceskeleton':
+      case 'skeleton': case 'iceskeleton': case 'lavaskeleton':
         v = this.updateArcher(dt, run, d, ux, uy, speed);
         break;
-      case 'spider': {
-        // Spiders zigzag in fast.
-        const wob = Math.sin(this.t * 7) * 0.9;
-        v = { vx: (ux - uy * wob) * speed, vy: (uy + ux * wob) * speed };
+      case 'healer':
+        v = this.keepAway(dt, d, ux, uy, speed, 300, 200);
+        this.updateHealer(dt, run);
         break;
-      }
-      case 'walker':
-        v = { vx: ux * speed, vy: uy * speed };
-        this.updateTeleport(dt, run, d);
-        break;
-      case 'boomer':
-        v = this.updateBoomer(dt, run, d, ux, uy, speed);
-        if (this.dead) return;
+      case 'blaze':
+        v = this.keepAway(dt, d, ux, uy, speed, 320, 200);
+        this.updateBlaze(dt, run, d, ux, uy);
         break;
       case 'boss': v = this.updateBoss(dt, run, ux, uy, speed); break;
       case 'skelboss': v = this.updateSkelBoss(dt, run, d, ux, uy, speed); break;
@@ -122,7 +143,7 @@ class Enemy {
     this.y = Math.max(WORLD.y0, Math.min(WORLD.y1, this.y));
     if (Math.abs(v.vx) > 4) this.flip = v.vx < 0;
 
-    if (this.touch && d < this.r + p.r - 2) p.hurt(this.touch * this.dmg, run);
+    if (this.touch && d < this.r + p.r - 2 && p.hurt(this.touch * this.dmg, run) && this.type === 'icezombie') p.chill = 1.6;
   }
 
   shoot(run, kind, ang, speed, dmg, extra = {}) {
@@ -132,56 +153,63 @@ class Enemy {
     });
   }
 
-  // Skeletons keep some distance and shoot. Ice skeletons' arrows slow you down.
-  updateArcher(dt, run, d, ux, uy, speed) {
+  // Stay between near and far from the player, circling around in between.
+  keepAway(dt, d, ux, uy, speed, far, near) {
     let vx, vy;
-    if (d > 270) { vx = ux * speed; vy = uy * speed; }
-    else if (d < 170) { vx = -ux * speed; vy = -uy * speed; }
+    if (d > far) { vx = ux * speed; vy = uy * speed; }
+    else if (d < near) { vx = -ux * speed; vy = -uy * speed; }
     else { vx = -uy * speed * 0.6 * this.strafe; vy = ux * speed * 0.6 * this.strafe; }
     if (Math.random() < dt * 0.3) this.strafe *= -1;
-    this.shootCd -= dt;
-    if (this.shootCd <= 0 && d < 440) {
-      const ice = this.type === 'iceskeleton';
-      this.shootCd = (ice ? 2.2 : 1.8) + Math.random();
-      const ang = Math.atan2(uy, ux);
-      const sp = 260 * run.diff.speed;
-      if (ice) this.shoot(run, 'icearrow', ang, sp, ICE_ARROW_DAMAGE * this.dmg, { chill: 1.6, life: 2.5 });
-      else this.shoot(run, 'arrow', ang, sp, ARROW_DAMAGE * this.dmg, { life: 2.5, r: 5 });
-      Sound.play('enemyShot');
-    }
     return { vx, vy };
   }
 
-  // Shadow walkers blink to a new spot near the player every few seconds.
-  updateTeleport(dt, run, d) {
-    this.tpCd -= dt;
-    if (this.tpCd > 0) return;
-    this.tpCd = 2.2 + Math.random() * 2;
-    if (d < 80) return;
-    const p = run.player;
-    const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 60;
-    const colors = ['#5cf2ff', '#3d4a70', '#ffffff'];
-    run.burst(this.x, this.y, colors, 10, 120, 5);
-    this.x = Math.max(WORLD.x0, Math.min(WORLD.x1, p.x + Math.cos(a) * r));
-    this.y = Math.max(WORLD.y0, Math.min(WORLD.y1, p.y + Math.sin(a) * r * 0.7));
-    run.burst(this.x, this.y, colors, 10, 120, 5);
-    this.blink = 0.3;
-    Sound.play('teleport');
+  // Skeletons keep some distance and shoot. Ice skeletons' arrows slow you down; lava skeletons shoot fireballs.
+  updateArcher(dt, run, d, ux, uy, speed) {
+    const v = this.keepAway(dt, d, ux, uy, speed, 270, 170);
+    this.shootCd -= dt;
+    if (this.shootCd <= 0 && d < 440) {
+      const t = this.type;
+      this.shootCd = (t === 'skeleton' ? 1.8 : 2.2) + Math.random();
+      const ang = Math.atan2(uy, ux);
+      const sp = 260 * run.diff.speed;
+      if (t === 'iceskeleton') this.shoot(run, 'icearrow', ang, sp, ICE_ARROW_DAMAGE * this.dmg, { chill: 1.6, life: 2.5 });
+      else if (t === 'lavaskeleton') this.shoot(run, 'lavaball', ang, sp * 0.85, LAVA_BALL_DAMAGE * this.dmg, { life: 2.5, r: 7 });
+      else this.shoot(run, 'arrow', ang, sp, ARROW_DAMAGE * this.dmg, { life: 2.5, r: 5 });
+      Sound.play(t === 'lavaskeleton' ? 'fire' : 'enemyShot');
+    }
+    return v;
   }
 
-  // Boomers walk up to you, light their fuse, and blow up.
-  updateBoomer(dt, run, d, ux, uy, speed) {
-    if (this.fuse > 0) {
-      this.fuse -= dt;
-      this.flash = Math.floor(this.fuse * 12) % 2 ? 0.05 : 0;
-      if (this.fuse <= 0) run.enemyBlast(this);
-      return { vx: ux * speed * 0.15, vy: uy * speed * 0.15 };
+  // Healers heal every mob near them now and then. Bosses get healed a little.
+  updateHealer(dt, run) {
+    this.healCd -= dt;
+    if (this.healCd > 0) return;
+    this.healCd = HEAL.every;
+    let healed = 0;
+    for (const e of run.enemies) {
+      if (e.dead || e === this || e.hp >= e.maxHp) continue;
+      if (Math.hypot(e.x - this.x, e.y - this.y) > HEAL.range) continue;
+      e.hp = Math.min(e.maxHp, e.hp + Math.ceil(e.maxHp * (e.boss ? HEAL.boss : HEAL.mob)));
+      run.burst(e.x, e.y, ['#7dffb0', '#ffffff'], 6, 70, 4);
+      run.text(e.x, e.y - 30, '+HP', '#7dffb0', 8);
+      healed++;
     }
-    if (d < BOOM.trigger) {
-      this.fuse = BOOM.fuse;
-      Sound.play('fuse');
+    if (healed) {
+      run.burst(this.x, this.y - 20, ['#7dffb0', '#5ce65c', '#ffffff'], 14, 110, 5);
+      Sound.play('heal');
     }
-    return { vx: ux * speed, vy: uy * speed };
+  }
+
+  // Blazes shoot three fireballs in a row, then wait.
+  updateBlaze(dt, run, d, ux, uy) {
+    this.shootCd -= dt;
+    if (this.shootCd > 0 || d > 460) return;
+    if (this.volley <= 0) this.volley = 3;
+    const ang = Math.atan2(uy, ux) + (Math.random() - 0.5) * 0.2;
+    this.shoot(run, 'blazefire', ang, 300 * run.diff.speed, BLAZE_FIRE_DAMAGE * this.dmg, { life: 2.2, r: 7 });
+    Sound.play('fire');
+    this.volley--;
+    this.shootCd = this.volley > 0 ? 0.22 : 2.6 + Math.random();
   }
 
   // Shared charge attack: wind up, then rush at the player.
@@ -225,7 +253,8 @@ class Enemy {
         const n = 2 + level;
         for (let i = 0; i < n; i++) {
           const a = (i / n) * Math.PI * 2;
-          run.spawnEnemy(i % 2 ? 'slime' : 'zombie', this.x + Math.cos(a) * 70, this.y + Math.sin(a) * 50);
+          const kind = level >= 2 && i === 0 ? 'healer' : i % 2 ? 'slime' : 'zombie';
+          run.spawnEnemy(kind, this.x + Math.cos(a) * 70, this.y + Math.sin(a) * 50);
         }
         Sound.play('boss');
       }
@@ -294,7 +323,7 @@ class Enemy {
       } else {
         for (let i = 0; i < 4; i++) {
           const a = (i / 4) * Math.PI * 2;
-          run.spawnEnemy(i % 2 ? 'boomer' : 'walker', this.x + Math.cos(a) * 90, this.y + Math.sin(a) * 60);
+          run.spawnEnemy(i % 2 ? 'blaze' : 'lavazombie', this.x + Math.cos(a) * 90, this.y + Math.sin(a) * 60);
         }
         Sound.play('boss');
       }
@@ -309,9 +338,11 @@ class Enemy {
     if (t === 'iceskeleton') return Art.iceSkeleton(this.flip, flash);
     if (t === 'slime') return Art.slime(this.flip, flash, 4);
     if (t === 'minislime') return Art.slime(this.flip, flash, 2);
-    if (t === 'spider') return Art.spider(this.flip, flash, Math.floor(this.t * 8) % 2);
-    if (t === 'walker') return Art.walker(this.flip, flash);
-    if (t === 'boomer') return Art.boomer(this.flip, flash);
+    if (t === 'lavazombie') return Art.lavaZombie(this.flip, flash, Math.floor(this.t * 4) % 2);
+    if (t === 'icezombie') return Art.iceZombie(this.flip, flash, Math.floor(this.t * 4) % 2);
+    if (t === 'lavaskeleton') return Art.lavaSkeleton(this.flip, flash);
+    if (t === 'healer') return Art.healer(this.flip, flash);
+    if (t === 'blaze') return Art.blaze(this.flip, flash);
     if (t === 'skelboss') return Art.skelboss(this.look, this.flip, flash);
     if (t === 'dragon') return Art.dragon(this.flip, flash, Math.floor(this.t * 5) % 2);
     return Art.boss(this.look, this.flip, flash);
@@ -320,10 +351,11 @@ class Enemy {
   draw(g) {
     const img = this.sprite(this.flash > 0);
     let sway;
-    if (this.type === 'zombie') sway = Math.round(Math.sin(this.t * 6) * 2);
+    if (this.type === 'zombie' || this.type === 'lavazombie' || this.type === 'icezombie') sway = Math.round(Math.sin(this.t * 6) * 2);
     else if (this.type === 'slime' || this.type === 'minislime') sway = Math.round(-Math.max(0, Math.sin(this.t * 5)) * 8);
     else if (this.type === 'dragon') sway = Math.round(-30 + Math.sin(this.t * 3) * 6);
-    else if (this.type === 'walker') sway = -8;
+    else if (this.type === 'blaze') sway = Math.round(-18 + Math.sin(this.t * 3) * 4);
+    else if (this.type === 'healer') sway = Math.round(-6 + Math.sin(this.t * 2) * 3);
     else sway = Math.round(Math.abs(Math.sin(this.t * 8)) * -2);
     if (this.frozen > 0) sway = 0;
     const left = Math.round(this.x - img.width / 2);
@@ -340,6 +372,9 @@ class Enemy {
       g.strokeRect(left - 2, top - 2, img.width + 4, img.height + 4);
       g.fillStyle = '#ffffff';
       g.fillRect(left + 2, top + 2, 6, 3);
+    } else if (this.poison > 0) {
+      g.fillStyle = 'rgba(92, 230, 92, 0.3)';
+      g.fillRect(left, top, img.width, img.height);
     } else if (this.slow > 0) {
       g.fillStyle = 'rgba(127, 247, 255, 0.35)';
       g.fillRect(left, top, img.width, img.height);

@@ -51,7 +51,7 @@
       <h2>PAUSED</h2>
       <button class="btn" data-nav data-action="resume">RESUME (Esc)</button>
       <button class="btn" data-nav data-action="sound" id="soundBtn">SOUND: ON (M)</button>
-      <button class="btn" data-nav data-action="quit">QUIT TO TITLE</button>
+      <button class="btn" data-nav data-action="quit">MAIN MENU</button>
     </section>
 
     <!-- Shop: open it any time with Enter -->
@@ -64,6 +64,14 @@
       <button class="btn" data-nav data-action="shopDone">DONE (Esc)</button>
     </section>
 
+    <!-- Level up: pick one of 3 rewards -->
+    <section id="levelup" class="panel">
+      <h2>LEVEL UP!</h2>
+      <p class="stats" id="levelNum">LEVEL 2</p>
+      <div id="levelCards"></div>
+      <p class="hint">LEFT/RIGHT choose &middot; ENTER pick</p>
+    </section>
+
     <!-- Game over -->
     <section id="over" class="panel">
       <h2>GAME OVER</h2>
@@ -73,7 +81,7 @@
       <p class="stats" id="finalStats"></p>
       <div class="btnrow">
         <button class="btn" data-nav data-action="again">PLAY AGAIN</button>
-        <button class="btn" data-nav data-action="title">TITLE</button>
+        <button class="btn" data-nav data-action="title">MAIN MENU</button>
       </div>
     </section>
 
@@ -84,16 +92,16 @@
         <ul class="col">
           <li><b>Arrows</b> move &middot; <b>Space</b> attack</li>
           <li><b>Enter</b> open the shop</li>
-          <li><b>Ctrl</b> drink a health potion</li>
-          <li><b>Z X C V B</b> use runes</li>
+          <li><b>Ctrl</b> health potion &middot; <b>Shift</b> booster</li>
+          <li><b>Z X C V B N L</b> use runes</li>
           <li><b>Esc</b> pause &middot; <b>M</b> mute</li>
           <li>You hold one weapon. Buy and equip weapons in the shop.</li>
         </ul>
         <ul class="col">
-          <li>Beat enemies for coins. Buy weapons, upgrades, armor and pets in the shop.</li>
+          <li>Beat enemies for coins and XP. Level up to pick a reward. Up to 3 pets fight with you.</li>
           <li>Hearts heal 10. Shields block a hit, and you can stack as many as you find.</li>
           <li>Enemies get stronger every wave. Bosses drop runes.</li>
-          <li>Watch out for boomers: they blow up when they get close!</li>
+          <li>Your streak multiplies your points. Grab stars for points and gold bars for coins!</li>
         </ul>
       </div>
       <button class="btn" data-nav data-action="back">BACK</button>
@@ -103,10 +111,10 @@
     <div id="touch">
       <div id="stick"><div id="knob"></div></div>
       <div id="abtns">
-        <button data-key="Enter">SHOP</button><button data-key="ControlLeft">POTION</button>
+        <button data-key="Enter">SHOP</button><button data-key="ControlLeft">POTION</button><button data-key="ShiftLeft">BOOST</button>
       </div>
       <div id="rbtns">
-        <button data-key="KeyZ">Z</button><button data-key="KeyX">X</button><button data-key="KeyC">C</button><button data-key="KeyV">V</button><button data-key="KeyB">B</button>
+        <button data-key="KeyZ">Z</button><button data-key="KeyX">X</button><button data-key="KeyC">C</button><button data-key="KeyV">V</button><button data-key="KeyB">B</button><button data-key="KeyN">N</button><button data-key="KeyL">L</button>
       </div>
       <button id="btnAttack">HIT</button>
       <button id="btnPause" aria-label="Pause">II</button>

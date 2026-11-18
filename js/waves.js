@@ -10,16 +10,20 @@ const DIFFICULTY = {
 const DIFFICULTY_ORDER = ['easy', 'normal', 'hard', 'extreme', 'superextreme'];
 const TRIPLE_BOSS_EVERY = 100;
 const DRAGON_EVERY = 250;
-const ICE_SKELETON_EVERY = 10; // one more ice skeleton per wave for every 10 waves
+const ICE_SKELETON_EVERY = 10; // on top of the mix, one more ice skeleton per wave for every 10 waves
 const BREAK_TIME = 6; // seconds between waves
 
 // Enemy kinds after the first waves: [type, first wave, chance per wave, max chance].
+// Ice skeletons can show up in any wave.
 const MIX = [
-  ['skeleton', 2, 0.06, 0.28],
-  ['slime', 3, 0.05, 0.2],
-  ['spider', 4, 0.04, 0.16],
-  ['boomer', 5, 0.025, 0.12],
-  ['walker', 7, 0.02, 0.12],
+  ['iceskeleton', 1, 0.03, 0.06],
+  ['skeleton', 2, 0.06, 0.18],
+  ['slime', 3, 0.05, 0.12],
+  ['icezombie', 4, 0.04, 0.12],
+  ['lavazombie', 5, 0.03, 0.1],
+  ['lavaskeleton', 6, 0.025, 0.08],
+  ['healer', 8, 0.015, 0.06],
+  ['blaze', 9, 0.02, 0.08],
 ];
 
 class Waves {

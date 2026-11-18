@@ -157,63 +157,63 @@ const Art = (() => {
       '.....ko..ok.....',
       '....kkk..kkk....',
     ],
-    // Spiders: b body, r eyes. Two frames for the legs.
-    spider: [
-      'k...kkkkkk...k',
-      '.k.kbbbbbbk.k.',
-      '..kbbbbbbbbk..',
-      'kkkbrbbbbrbkkk',
-      '..kbbbbbbbbk..',
-      '.k.kbbbbbbk.k.',
-      'k..k.kkkk.k..k',
-      '..k........k..',
+    // Healers float behind the mobs and heal them: r robe, w trim, s face, e eyes, h staff, x glowing orb.
+    healer: [
+      '..........kk..',
+      '....kkkk.kxxk.',
+      '...krrrrkkxxk.',
+      '..krrrrrrk.h..',
+      '..krseesrk.h..',
+      '..krssssrk.h..',
+      '...kkkkkk..h..',
+      '..krrrrrrkkh..',
+      '.krrwwrrrrsh..',
+      '.krrwwrrrrkh..',
+      '.krrrrrrrrkh..',
+      '.krrrrrrrrkh..',
+      '.kkkkkkkkkkh..',
+      '...kk..kk..h..',
     ],
-    spider2: [
-      '.k..kkkkkk..k.',
-      'k..kbbbbbbk..k',
-      '.kkbbbbbbbbkk.',
-      '..kbrbbbbrbk..',
-      'kkkbbbbbbbbkkk',
-      '...kbbbbbbk...',
-      '.kk.kkkkkk.kk.',
-      'k............k',
-    ],
-    // Shadow walkers are tall, with a glowing visor: d dark, c coat, v visor.
-    walker: [
-      '..kkkkkk..',
-      '.kddddddk.',
-      '.kdvvvvdk.',
-      '.kddddddk.',
-      '..kkkkkk..',
-      '.kcccccck.',
-      'kdkcccckdk',
-      'kdkcccckdk',
-      'kdkcccckdk',
-      'kdkcccckdk',
-      'kdkcccckdk',
-      '.k.kcck.k.',
-      '..kdkkdk..',
-      '..kdkkdk..',
-      '..kdkkdk..',
-      '..kdkkdk..',
-      '..kdkkdk..',
-      '.kkdkkdkk.',
-      '.kkkkkkkk.',
-    ],
-    // Boomers are walking bombs with a lit fuse: r body, h shine, e eyes, w fuse, y spark.
-    boomer: [
-      '.....yy.....',
-      '......w.....',
-      '....kkkk....',
-      '..kkrrrrkk..',
-      '.krrhrrrrrk.',
-      'krrhrrrrrrrk',
-      'krrekrrekrrk',
-      'krrrrrrrrrrk',
-      'krrrkkkkrrrk',
-      '.krrrrrrrrk.',
+    // Blazes are floating fire spirits: o flame, y hot flame, e eyes, r embers.
+    blaze: [
+      '....y..y....',
+      '...yoyyoy...',
       '..kkkkkkkk..',
-      '..kk....kk..',
+      '.kooooooook.',
+      '.koekooekok.',
+      '.kooooooook.',
+      '.kokkkkkkok.',
+      '..kooooook..',
+      'r..kkkkkk..r',
+      '.r..yooy..r.',
+      '..r.oyyo.r..',
+      '....yoyo....',
+      '.....yo.....',
+      '......y.....',
+    ],
+    // Poison snake faces right: b body, a stripes, e eye, r tongue.
+    snake: [
+      '..........kkkk..',
+      '.........kbbbek.',
+      '..kkkk...kbbbbkr',
+      '.kbaabk.kbbkkk..',
+      'kbbkkbbkbbk.....',
+      'kbk..kbbbak.....',
+      '.kk...kkkk......',
+    ],
+    // Air horse faces right: b body, a windy mane and tail, w belly, e eye.
+    horse: [
+      '.........kkk..',
+      '........kaabk.',
+      '.......kaabbek',
+      'aa....kaabbbbk',
+      'aak..kabbkkkk.',
+      '.akkkkbbbk....',
+      '..kbbbbbbbk...',
+      '..kbwwwwwbk...',
+      '..kbk...kbk...',
+      '..kbk...kbk...',
+      '..kkk...kkk...',
     ],
     // The Void Dragon faces right: b body, w wing, l belly, y horn, e eye, m teeth.
     dragon: [
@@ -364,25 +364,25 @@ const Art = (() => {
       '.mmmmmm.',
       '..mmmm..',
     ],
-    whip: [
-      '.hhhh...',
-      'h....h..',
-      'h.....h.',
-      '.h....h.',
-      '..hh.h..',
-      '....w...',
-      '...ww...',
-      '..ww....',
+    star: [
+      '...mm...',
+      '...mm...',
+      '..mmmm..',
+      'mmmwmmmm',
+      '.mmmmmm.',
+      '..mmmm..',
+      '.mm..mm.',
+      'mm....mm',
     ],
-    boomerang: [
-      'smmmmmh.',
-      'mmmmmmh.',
-      'mm......',
-      'mm......',
-      'mm......',
-      'mm......',
-      'mm......',
-      'hh......',
+    goldbar: [
+      '........',
+      '........',
+      '..kkkkk.',
+      '.kywwyok',
+      'kyyyyook',
+      'kooooook',
+      '.kkkkkk.',
+      '........',
     ],
     runepower: [
       '..kkkk..',
@@ -473,14 +473,19 @@ const Art = (() => {
     { name: 'Moss', colors: { h: '#2f9e3c', s: '#8a5a3c', b: '#9be15d', c: '#355e1e', p: '#5a3d22', w: '#2b1d10' } },
     { name: 'Spark', colors: { h: '#ffd23f', s: '#f1b98b', b: '#a14fe8', c: '#ffd23f', p: '#3b2470', w: '#1e1236' } },
     { name: 'Frost', colors: { h: '#e8f6ff', s: '#f2d5c0', b: '#7ff7ff', c: '#3a7fbf', p: '#2a5fa0', w: '#bfefff' } },
+    { name: 'Venom', colors: { h: '#3fbf3f', s: '#e0b890', b: '#9b3fe8', c: '#5ce65c', p: '#2a4a2a', w: '#1a2a1a' } },
+    { name: 'Volt', colors: { h: '#ffe14a', s: '#f1c49b', b: '#2f5fff', c: '#ffe14a', p: '#1a2a6a', w: '#111a3a' } },
+    { name: 'Gale', colors: { h: '#d0f0e8', s: '#f6d2b0', b: '#9ff0d8', c: '#ffffff', p: '#5fa8a0', w: '#3f7a74' } },
   ];
 
   const ZOMBIE = { g: '#6fcf5a', d: '#4c9a3e', e: '#fff36b', t: '#8a5cc4', p: '#4a5a8a' };
   const SKELETON = { o: '#f4f1e6' };
   const ICE_SKELETON = { o: '#a8e4ff' };
-  const SPIDER = { b: '#4a3a5a', r: '#ff3b3b' };
-  const WALKER = { d: '#2a3550', c: '#3d4a70', v: '#5cf2ff' };
-  const BOOMER = { r: '#ff5a3a', h: '#ffb08a', e: '#ffffff', w: '#c9c0b6', y: '#ffe14a' };
+  const LAVA_ZOMBIE = { g: '#d8542a', d: '#ffb02e', e: '#ffe14a', t: '#3a2a2a', p: '#2a1a1a' };
+  const ICE_ZOMBIE = { g: '#a8e4ff', d: '#e8f6ff', e: '#1f6fe0', t: '#2f5f9a', p: '#1f3f6a' };
+  const LAVA_SKELETON = { o: '#ff8a3a' };
+  const HEALER = { r: '#f4f1e6', w: '#5ce65c', s: '#9be15d', e: '#1d1b26', h: '#8a5a2b', x: '#7dffb0' };
+  const BLAZE = { o: '#ff8a1f', y: '#ffe14a', e: '#ffffff', r: '#c8452a' };
   const DRAGON = { b: '#3a2d6e', w: '#38c8c8', l: '#8a7fd8', y: '#f4f1e6', e: '#ffe14a', m: '#ffffff' };
   const SLIME = { l: '#7be36b', d: '#4fae4a', w: '#e8ffe0' };
   const NETHERITE = { h: '#3a3340', s: '#5a5060', b: '#4a4250', c: '#b48cff', p: '#2e2834', w: '#1f1b24' };
@@ -490,9 +495,14 @@ const Art = (() => {
     dog: { rows: 'pet', scale: 3, colors: { b: '#a0703c', w: '#e0c290', a: '#7ed957', e: '#1d1b26' } },
     turtle: { rows: 'turtle', scale: 3, colors: { s: '#2f8fd8', a: '#7fd0ff', d: '#1f5f9a', b: '#7be3b0', e: '#1d1b26' } },
     hawk: { rows: 'hawk', scale: 3, colors: { b: '#3b4fb8', w: '#ffffff', a: '#ffe14a', e: '#ffffff', y: '#ffb02e' } },
+    snake: { rows: 'snake', scale: 3, colors: { b: '#5ce65c', a: '#9b3fe8', e: '#ffe14a', r: '#ff3b3b' } },
+    horse: { rows: 'horse', scale: 3, colors: { b: '#e8f6ff', a: '#7fe8d8', w: '#bfefff', e: '#1d1b26' } },
   };
   const ITEM_COLORS = {
     potion: { r: '#ff4f7a', w: '#ffffff' },
+    booster: { r: '#ffb02e', w: '#ffffff' },
+    star: { m: '#ffe14a', w: '#ffffff' },
+    goldbar: { y: '#ffd23f', o: '#e0902f', w: '#ffffff' },
     chest: { m: '#c4ccd4', w: '#ffffff' },
     runepower: { s: '#5a1a1a', x: '#ffe14a' },
     boots: { b: '#ff8a1f' },
@@ -762,9 +772,11 @@ const Art = (() => {
     zombie: (flip, flash, frame = 0) => get('zombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, ZOMBIE, 'z', 3, flip, flash),
     skeleton: (flip, flash) => get('skeleton', SPRITES.skeleton, SKELETON, 's', 3, flip, flash),
     iceSkeleton: (flip, flash) => get('iceskeleton', SPRITES.skeleton, ICE_SKELETON, 'i', 3, flip, flash),
-    spider: (flip, flash, frame = 0) => get('spider' + frame, frame ? SPRITES.spider2 : SPRITES.spider, SPIDER, 'sp', 3, flip, flash),
-    walker: (flip, flash) => get('walker', SPRITES.walker, WALKER, 'w', 3, flip, flash),
-    boomer: (flip, flash) => get('boomer', SPRITES.boomer, BOOMER, 'b', 3, flip, flash),
+    lavaZombie: (flip, flash, frame = 0) => get('lavazombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, LAVA_ZOMBIE, 'lz', 3, flip, flash),
+    iceZombie: (flip, flash, frame = 0) => get('icezombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, ICE_ZOMBIE, 'iz', 3, flip, flash),
+    lavaSkeleton: (flip, flash) => get('lavaskeleton', SPRITES.skeleton, LAVA_SKELETON, 'ls', 3, flip, flash),
+    healer: (flip, flash) => get('healer', SPRITES.healer, HEALER, 'h', 3, flip, flash),
+    blaze: (flip, flash) => get('blaze', SPRITES.blaze, BLAZE, 'bz', 3, flip, flash),
     dragon: (flip, flash, frame = 0) => get('dragon' + frame, frame ? SPRITES.dragon2 : SPRITES.dragon, DRAGON, 'd', 5, flip, flash),
     skelboss: (i, flip, flash) => get('skelboss', SPRITES.skelboss, SKEL_BOSSES[i % SKEL_BOSSES.length].colors, i % SKEL_BOSSES.length, 5, flip, flash),
     slime: (flip, flash, scale) => get('slime', SPRITES.slime, SLIME, 'l', scale, flip, flash),
@@ -772,9 +784,10 @@ const Art = (() => {
     // Shop and HUD icons. color swaps the main color (armor metal, rune stone).
     item: (name, scale = 3, color = null, symbol = null) => {
       const colors = { ...ITEM_COLORS[name] };
+      const rows = ICONS[name === 'booster' ? 'potion' : name];
       if (color) colors[name === 'rune' ? 's' : 'm'] = color;
       if (symbol) colors.x = symbol;
-      return get('item-' + name, ICONS[name], colors, `${color}|${symbol}`, scale);
+      return get('item-' + name, rows, colors, `${color}|${symbol}`, scale);
     },
     boss: (i, flip, flash) => get('boss', SPRITES.boss, BOSSES[i % BOSSES.length].colors, i % BOSSES.length, 6, flip, flash),
     icon: (name, colors, id, scale = 3) => get('icon-' + name, ICONS[name], colors, id, scale),

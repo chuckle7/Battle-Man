@@ -1,4 +1,5 @@
 // Points, the hit streak, and the no-hit wave bonus.
+// Points from mobs and bosses are multiplied by your streak: the 5th kill in a row is worth 5 times as much.
 const STREAK_EVERY = 10;
 const STREAK_BONUS = 50;
 const NO_HIT_BONUS = 200;
@@ -13,17 +14,24 @@ class Scoring {
   }
 
   addKill(points, x, y, run) {
-    this.score += points;
     this.kills++;
     this.streak++;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
-    const big = points >= 1000;
-    run.text(x, y, '+' + points, big ? '#ffd23f' : '#ffffff', big ? 16 : 10);
+    const mult = Math.max(1, this.streak);
+    const gained = points * mult;
+    this.score += gained;
+    const big = gained >= 1000;
+    run.text(x, y, mult > 1 ? `+${gained} (x${mult})` : '+' + gained, big ? '#ffd23f' : '#ffffff', big ? 14 : 10);
     if (this.streak % STREAK_EVERY === 0) {
       this.score += STREAK_BONUS;
       run.text(x, y - 18, `STREAK ${this.streak}! +${STREAK_BONUS}`, '#7ff7ff', 10);
       Sound.play('bonus');
     }
+  }
+
+  // Stars give their points as they are (no streak).
+  addPoints(points) {
+    this.score += points;
   }
 
   // Called when health drops or armor breaks.
@@ -44,7 +52,7 @@ class Scoring {
   }
 }
 
-// The best score ever, saved in this browser. Shown in the top right of the title screen.
+// The best score ever, saved in this browser. Shown in the top right of the main menu.
 const Highscore = (() => {
   const KEY = 'battleman.highscore.v1';
   const OLD_BOARD = 'battleman.scores.v1'; // the old top 10 list, used once to keep your best score

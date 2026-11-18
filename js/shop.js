@@ -44,26 +44,39 @@ const Shop = (() => {
       }
     }
 
-    list.push({ key: 'potion', icon: () => Art.item('potion', 6), name: 'Health Potion', info: `Heals to max (Ctrl). Have ${p.potions}/${MAX_POTIONS}`,
-      price: p.potions < MAX_POTIONS ? SHOP.potion : null, buy: () => { p.potions++; } });
+    // Damage upgrade for the weapon in your hand.
+    const cur = Weapons.byId(p.weapon);
+    const dl = p.dmgUp[cur.id] || 0;
+    const DU = Weapons.DAMAGE_UP;
+    list.push({ key: 'wd-' + cur.id + dl, icon: () => Art.item('bolt', 6), name: `${cur.name} Damage`,
+      info: dl < DU.max ? `+${Math.round(DU.step * 100)}% damage (${dl}/${DU.max})` : `Maxed (${DU.max}/${DU.max})`,
+      price: dl < DU.max ? DU.cost(dl) : null, hand: true, buy: () => { p.dmgUp[cur.id] = dl + 1; } });
+
+    list.push({ key: 'potion', icon: () => Art.item('potion', 6), name: 'Health Potion', info: `Heals to max (Ctrl). Have ${p.potions}`,
+      price: SHOP.potion, buy: () => { p.potions++; } });
     const nextArmor = ARMOR_TIERS[p.armor + 1];
     list.push({ key: 'armor' + p.armor, icon: () => Art.item('chest', 6, nextArmor ? nextArmor.color : ARMOR_TIERS[p.armor].color), name: nextArmor ? nextArmor.name : ARMOR_TIERS[p.armor].name,
       info: nextArmor ? `Take ${Math.round(nextArmor.cut * 100)}% less damage` : 'Best armor', price: nextArmor ? SHOP.armor[p.armor] : null, buy: () => { p.armor++; } });
     list.push(levelItem('speed', 'boots', 'Speed', p.speedLevel, SHOP.speed, '+10% speed', () => { p.speedLevel++; }));
     list.push(levelItem('rate', 'bolt', 'Fire Rate', p.rateLevel, SHOP.rate, 'Attack 10% faster', () => { p.rateLevel++; }));
 
-    // Pets: buy them, then upgrade each one 3 times.
+    // Pets: buy them, then upgrade each one 3 times. Only 3 go into battle;
+    // taking a 4th one sends home the one that has been out the longest.
+    const swap = run.pets.length >= MAX_PETS ? ` Swaps out ${run.pets[0].info.name}.` : '';
     PET_ORDER.forEach(id => {
       const pt = PET_TYPES[id];
-      const pet = run.pets.find(x => x.type === id);
+      const pet = run.petsOwned[id];
+      const out = pet && run.pets.includes(pet);
       const icon = () => Art.pet(id, false, 4);
       if (!pet) {
-        list.push({ key: 'pet-' + id, icon, name: pt.name, info: pt.desc, price: pt.cost, buy: () => run.addPet(id) });
+        list.push({ key: 'pet-' + id, icon, name: pt.name, info: pt.desc + '.' + swap, price: pt.cost, buy: () => run.addPet(id) });
+      } else if (!out) {
+        list.push({ key: 'pete-' + id, icon, name: pt.name, info: 'Owned.' + swap, price: 0, tag: 'EQUIP', buy: () => run.equipPet(id) });
       } else if (pet.level < PET_UPGRADE.max) {
-        list.push({ key: 'pet-' + id, icon, name: pt.name, info: `Upgrade ${pet.level + 1}/${PET_UPGRADE.max}: stronger, faster`,
-          price: PET_UPGRADE.cost[pet.level], buy: () => { pet.level++; } });
+        list.push({ key: 'pet-' + id + pet.level, icon, name: pt.name, info: `In battle. Upgrade ${pet.level + 1}/${PET_UPGRADE.max}: stronger, faster`,
+          price: PET_UPGRADE.cost[pet.level], hand: true, buy: () => { pet.level++; } });
       } else {
-        list.push({ key: 'pet-' + id, icon, name: pt.name, info: 'Fully upgraded', price: null });
+        list.push({ key: 'pet-' + id + pet.level, icon, name: pt.name, info: 'In battle. Fully upgraded', price: null, hand: true });
       }
     });
 
@@ -72,6 +85,12 @@ const Shop = (() => {
     list.push(levelItem('runeCd', 'clock', 'Rune Recharge', rn.cdLevel, SHOP.runeCd, `Runes recharge ${RUNE_UPGRADE.cooldown}s faster`, () => { rn.cdLevel++; }));
     list.push(levelItem('runePower', 'runepower', 'Rune Power', rn.powerLevel, SHOP.runePower, `Runes do ${Math.round(RUNE_UPGRADE.power * 100)}% more`, () => { rn.powerLevel++; }));
     return list;
+  }
+
+  // Everything a level-up "free upgrade" could give you right now: upgrades that cost coins and aren't maxed.
+  // Buying weapons and equipping pets don't count.
+  function freeUpgrades(run) {
+    return items(run).filter(it => it.price > 0 && it.key !== 'potion' && (it.hand || !/^(w-|pet-)/.test(it.key)));
   }
 
   function levelItem(id, icon, name, level, prices, what, buy) {
@@ -121,5 +140,5 @@ const Shop = (() => {
     Sound.play(it.price ? 'buy' : 'select');
   }
 
-  return { render, buy };
+  return { render, buy, freeUpgrades };
 })();

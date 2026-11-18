@@ -3,6 +3,17 @@ const STEP = 1 / 60; // fixed timestep, so the game runs at the same speed on ev
 const FONT = '"Press Start 2P", ui-monospace, monospace';
 const HEART_HEAL = 10;
 const RUNE_DROP = 0.004; // chance a regular enemy drops a rune you don't have yet
+// Stars show up around the city. Rarer colors are worth more. chance adds up to 1.
+const STARS = [
+  { color: '#ffe14a', points: 100, chance: 0.5 },
+  { color: '#ff7fd0', points: 500, chance: 0.25 },
+  { color: '#5ce65c', points: 1000, chance: 0.15 },
+  { color: '#ff3b3b', points: 5000, chance: 0.07 },
+  { color: '#ff8a1f', points: 10000, chance: 0.03 },
+];
+const GOLD_BAR = { min: 1, max: 100 }; // coins in a gold bar
+// Level-up rewards. Each level up offers 3 of these at random.
+const LEVEL_REWARDS = ['health', 'attack', 'free', 'booster'];
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -53,7 +64,9 @@ class Run {
     this.diff = DIFFICULTY[diffId];
     this.player = new Player(skin);
     this.runes = new Runes();
-    this.pets = [];
+    this.pets = []; // the pets in battle (up to MAX_PETS)
+    this.petsOwned = {}; // every pet bought: type -> Pet
+    this.hazards = []; // lava puddles
     this.enemies = [];
     this.projectiles = [];
     this.pickups = [];
@@ -69,6 +82,8 @@ class Run {
     this.bannerInfo = null;
     this.dying = null;
     this.shieldTimer = 10;
+    this.starTimer = 5;
+    this.goldTimer = 15;
   }
 
   get frozen() { return this.runes.isActive('freeze'); }
@@ -97,7 +112,19 @@ class Run {
   }
 
   addPet(type) {
-    this.pets.push(new Pet(type, this.pets.length, this.player));
+    this.petsOwned[type] = new Pet(type, 0, this.player);
+    this.equipPet(type);
+  }
+
+  // Only MAX_PETS pets fight at once. A new one sends home the pet that has been out the longest.
+  equipPet(type) {
+    const pet = this.petsOwned[type];
+    if (!pet || this.pets.includes(pet)) return;
+    if (this.pets.length >= MAX_PETS) this.pets.shift();
+    pet.x = this.player.x - 30;
+    pet.y = this.player.y + 20;
+    this.pets.push(pet);
+    this.pets.forEach((p, i) => { p.slot = i; });
   }
 
   // Regular enemies get tougher every wave; bosses get tougher every boss wave.
@@ -124,15 +151,18 @@ class Run {
     this.spawnEnemy(type, x, y);
   }
 
-  damageEnemy(e, dmg, dx, dy, knockMult = 1) {
+  // quiet is for damage over time (poison, light): no hit sound or sparks.
+  damageEnemy(e, dmg, dx, dy, knockMult = 1, quiet = false) {
     if (e.dead) return;
     e.hp -= dmg;
     e.flash = 0.1;
     const knock = (e.type === 'dragon' ? 0 : e.boss ? 50 : 240) * knockMult;
     e.kx += dx * knock;
     e.ky += dy * knock;
-    this.burst(e.x, e.y, ['#ffffff', '#ffe14a'], 4, 90, 4);
-    Sound.play('hit');
+    if (!quiet) {
+      this.burst(e.x, e.y, ['#ffffff', '#ffe14a'], 4, 90, 4);
+      Sound.play('hit');
+    }
     if (e.hp <= 0) this.killEnemy(e);
   }
 
@@ -178,16 +208,6 @@ class Run {
     }
   }
 
-  // A boomer blowing up hurts the player if they are close.
-  enemyBlast(e) {
-    e.dead = true;
-    this.burst(e.x, e.y, ['#ff7a1a', '#ffe14a', '#1d1b26', '#ff5a3a'], 30, 280, 8);
-    this.shake = Math.max(this.shake, 10);
-    Sound.play('boom');
-    const p = this.player;
-    if (Math.hypot(p.x - e.x, p.y - e.y) < BOOM.radius + p.r) p.hurt(ENEMY_TYPES.boomer.blast * e.dmg, this);
-  }
-
   killEnemy(e) {
     e.dead = true;
     const boss = e.boss;
@@ -195,6 +215,7 @@ class Run {
     this.scoring.addKill(e.points, e.x, e.y - 24, this);
     this.player.coins += e.coins;
     this.text(e.x, e.y - 6, `+${e.coins}c`, '#ffd23f', 8);
+    this.player.gainXp(boss ? 15 : Math.max(1, Math.round(e.points / 100)), this);
     if (e.type === 'slime') {
       // Big slimes split into two little ones.
       for (const s of [-1, 1]) {
@@ -202,8 +223,6 @@ class Run {
         m.kx = s * 160;
       }
     }
-    // A boomer you beat pops and hurts the enemies around it.
-    if (e.type === 'boomer') this.explode(e.x, e.y, 60, 15);
     if (!boss) {
       Sound.play('kill');
       this.rollDrop(e.x, e.y);
@@ -253,7 +272,7 @@ class Run {
     });
   }
 
-  spawnCityItem(kind) {
+  spawnCityItem(kind, extra = {}) {
     const p = this.player;
     let x = 0, y = 0;
     for (let tries = 0; tries < 10; tries++) {
@@ -261,7 +280,7 @@ class Run {
       y = WORLD.y0 + 20 + Math.random() * (WORLD.y1 - WORLD.y0 - 60);
       if (Math.hypot(x - p.x, y - p.y) > 140) break;
     }
-    this.addPickup(kind, x, y);
+    this.addPickup(kind, x, y, extra);
     this.burst(x, y, ['#ffe14a', '#ffffff'], 10, 80, 4);
   }
 
@@ -309,12 +328,36 @@ class Run {
       this.shieldTimer = 12 + Math.random() * 8;
       if (this.pickups.filter(p => p.kind === 'shield').length < 2) this.spawnCityItem('shield');
     }
+    // Stars and gold bars show up at random spots.
+    this.starTimer -= dt;
+    if (this.starTimer <= 0) {
+      this.starTimer = 6 + Math.random() * 6;
+      if (this.pickups.filter(p => p.kind === 'star').length < 3) this.spawnCityItem('star', { star: pickStar() });
+    }
+    this.goldTimer -= dt;
+    if (this.goldTimer <= 0) {
+      this.goldTimer = 14 + Math.random() * 12;
+      if (!this.pickups.some(p => p.kind === 'gold')) this.spawnCityItem('gold');
+    }
+    this.updateHazards(dt);
 
     if (this.player.health <= 0) {
       this.dying = 1.5;
       this.poof(this.player.x, this.player.y, true);
       Sound.play('over');
+    } else if (this.player.pendingLevels > 0) {
+      Game.openLevelUp();
     }
+  }
+
+  // Lava puddles left by lava zombies burn you if you step in them.
+  updateHazards(dt) {
+    const p = this.player;
+    for (const h of this.hazards) {
+      h.life -= dt;
+      if (Math.hypot(p.x - h.x, (p.y + 10 - h.y) * 1.6) < h.r + p.r * 0.6) p.hurt(h.dmg, this);
+    }
+    this.hazards = this.hazards.filter(h => h.life > 0);
   }
 
   updateEffects(dt) {
@@ -365,7 +408,6 @@ class Run {
     for (const p of this.projectiles) {
       const mine = p.owner === 'player';
       if (!mine && frozen) continue;
-      if (p.kind === 'boomerang') { this.updateBoomerang(p, dt); continue; }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.life -= dt;
@@ -381,17 +423,25 @@ class Run {
       }
       if (p.life <= 0) continue;
       if (mine) {
+        if (p.spin !== undefined) p.spin += dt * 10;
         for (const e of this.enemies) {
           if (e.dead || Math.hypot(e.x - p.x, e.y - p.y) > e.r + p.r) continue;
+          // Boulders and gusts go through enemies, hitting each one once.
+          if (p.pierce) {
+            if (p.hit.has(e)) continue;
+            p.hit.add(e);
+          }
           const sp = Math.hypot(p.vx, p.vy) || 1;
           if (p.slow) e.slow = 2.5;
-          if (p.freeze) {
-            e.frozen = Math.max(e.frozen, e.boss ? 0.5 : p.freeze);
-            this.burst(e.x, e.y, ['#bfefff', '#ffffff', '#7ff7ff'], 8, 100, 5);
+          if (p.poison) {
+            e.poison = p.poison;
+            e.poisonDps = p.dmg;
           }
-          this.damageEnemy(e, p.dmg, p.vx / sp, p.vy / sp, p.freeze ? 0 : p.knock || 1);
-          p.life = 0;
-          break;
+          this.damageEnemy(e, p.dmg, p.vx / sp, p.vy / sp, p.knock || 1);
+          if (!p.pierce) {
+            p.life = 0;
+            break;
+          }
         }
         if (TRAILS[p.kind] && Math.random() < 0.6) {
           const t = TRAILS[p.kind];
@@ -404,35 +454,6 @@ class Run {
       }
     }
     this.projectiles = this.projectiles.filter(p => p.life > 0);
-  }
-
-  // The boomerang sword flies out, turns around, and comes back to your hand.
-  // It hits each enemy once on the way out and once on the way back.
-  updateBoomerang(p, dt) {
-    const pl = this.player;
-    p.t += dt;
-    p.spin += dt * 18;
-    p.life -= dt;
-    const out = p.x < WORLD.x0 - 10 || p.x > WORLD.x1 + 10 || p.y < WORLD.y0 - 30 || p.y > WORLD.y1 + 10;
-    if (!p.back && (p.t >= p.out || out)) {
-      p.back = true;
-      p.hit.clear();
-    }
-    if (p.back) {
-      const dx = pl.x - p.x, dy = pl.y - p.y, d = Math.hypot(dx, dy) || 1;
-      if (d < 26) { p.life = 0; return; }
-      p.vx = (dx / d) * p.speed * 1.15;
-      p.vy = (dy / d) * p.speed * 1.15;
-    }
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    for (const e of this.enemies) {
-      if (e.dead || p.hit.has(e) || Math.hypot(e.x - p.x, e.y - p.y) > e.r + p.r) continue;
-      p.hit.add(e);
-      const sp = Math.hypot(p.vx, p.vy) || 1;
-      this.damageEnemy(e, p.dmg, p.vx / sp, p.vy / sp, 0.6);
-    }
-    if (Math.random() < 0.4) this.particles.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.2, size: 4, color: '#ffffff' });
   }
 
   updatePickups(dt) {
@@ -450,6 +471,19 @@ class Run {
         pl.shields++;
         this.text(it.x, it.y - 20, 'SHIELD +1', '#7fd0ff', 10);
         Sound.play('pickup');
+        it.life = 0;
+      } else if (it.kind === 'star') {
+        this.scoring.addPoints(it.star.points);
+        this.text(it.x, it.y - 20, `+${it.star.points} POINTS`, it.star.color, it.star.points >= 5000 ? 14 : 10);
+        this.burst(it.x, it.y, [it.star.color, '#ffffff'], 14, 140, 5);
+        Sound.play('bonus');
+        it.life = 0;
+      } else if (it.kind === 'gold') {
+        const c = GOLD_BAR.min + Math.floor(Math.random() * (GOLD_BAR.max - GOLD_BAR.min + 1));
+        pl.coins += c;
+        this.text(it.x, it.y - 20, `GOLD BAR +${c}c`, '#ffd23f', 10);
+        this.burst(it.x, it.y, ['#ffd23f', '#ffffff', '#e0902f'], 12, 120, 5);
+        Sound.play('buy');
         it.life = 0;
       } else if (it.kind === 'rune' && !this.runes.has(it.rune)) {
         const info = RUNES.find(r => r.id === it.rune);
@@ -470,6 +504,7 @@ class Run {
     g.drawImage(this.scene.canvas, 0, 0);
     this.smoke.draw(g);
 
+    for (const h of this.hazards) this.drawHazard(g, h);
     for (const it of this.pickups) this.drawPickup(g, it);
 
     const actors = this.enemies.filter(e => !e.dead).concat(this.pets);
@@ -485,7 +520,7 @@ class Run {
 
     for (const p of this.projectiles) this.drawProjectile(g, p);
     this.drawBolts(g);
-    this.runes.draw(g);
+    this.runes.draw(g, this);
     for (const p of this.particles) {
       g.fillStyle = p.color;
       g.globalAlpha = Math.min(1, p.life * 3);
@@ -507,6 +542,23 @@ class Run {
     this.drawBanner(g);
   }
 
+  drawHazard(g, h) {
+    const fade = Math.min(1, h.life * 1.5);
+    const r = Math.round(h.r * (0.8 + Math.min(1, (LAVA.life - h.life) * 4) * 0.2));
+    g.globalAlpha = 0.85 * fade;
+    g.fillStyle = '#8a2a1a';
+    g.beginPath();
+    g.ellipse(h.x, h.y, r + 3, r * 0.55 + 2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = Math.floor(h.life * 4) % 2 ? '#ff7a1a' : '#ff9a3a';
+    g.beginPath();
+    g.ellipse(h.x, h.y, r, r * 0.5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#ffe14a';
+    g.fillRect(Math.round(h.x - r / 3), Math.round(h.y - 2), 5, 3);
+    g.globalAlpha = 1;
+  }
+
   drawPickup(g, it) {
     if (it.life < 3 && Math.floor(it.life * 8) % 2 === 0) return;
     let img;
@@ -516,6 +568,12 @@ class Run {
       useful = this.player.health < this.player.maxHealth;
     } else if (it.kind === 'shield') {
       img = Art.armor(4);
+    } else if (it.kind === 'star') {
+      img = Art.item('star', 4, it.star.color);
+      if (Math.random() < 0.25) this.particles.push({ x: it.x + (Math.random() - 0.5) * 26, y: it.y - 4, vx: 0, vy: -30, life: 0.35, size: 3, color: it.star.color });
+    } else if (it.kind === 'gold') {
+      img = Art.item('goldbar', 4);
+      if (Math.random() < 0.15) this.particles.push({ x: it.x + (Math.random() - 0.5) * 24, y: it.y - 6, vx: 0, vy: -20, life: 0.3, size: 3, color: '#ffffff' });
     } else {
       const info = RUNES.find(r => r.id === it.rune);
       img = Art.item('rune', 4, info.stone, info.color);
@@ -554,13 +612,46 @@ class Run {
 
   drawProjectile(g, p) {
     const x = Math.round(p.x), y = Math.round(p.y);
-    if (p.kind === 'fire' || p.kind === 'dragonfire') {
-      const big = p.kind === 'dragonfire';
-      const h = big ? 9 : 6;
-      g.fillStyle = big ? '#c03bff' : '#ff7a1a';
+    if (p.kind === 'fire' || p.kind === 'dragonfire' || p.kind === 'lavaball' || p.kind === 'blazefire') {
+      const look = { fire: ['#ff7a1a', '#ffe14a', 6], dragonfire: ['#c03bff', '#ff8cf0', 9], lavaball: ['#c8452a', '#ff9a3a', 7], blazefire: ['#ffb02e', '#ffffff', 6] }[p.kind];
+      const h = look[2];
+      g.fillStyle = '#1d1b26';
+      if (p.owner === 'enemy') g.fillRect(x - h - 2, y - h - 2, h * 2 + 4, h * 2 + 4);
+      g.fillStyle = look[0];
       g.fillRect(x - h, y - h, h * 2, h * 2);
-      g.fillStyle = big ? '#ff8cf0' : '#ffe14a';
+      g.fillStyle = look[1];
       g.fillRect(x - 3, y - 3, 6, 6);
+    } else if (p.kind === 'poison') {
+      g.fillStyle = '#1d1b26';
+      g.fillRect(x - 7, y - 7, 14, 14);
+      g.fillStyle = '#5ce65c';
+      g.fillRect(x - 5, y - 5, 10, 10);
+      g.fillStyle = '#9b3fe8';
+      g.fillRect(x - 2, y - 2, 4, 4);
+    } else if (p.kind === 'boulder') {
+      // A rolling boulder: the light corner turns as it rolls.
+      g.fillStyle = '#1d1b26';
+      g.fillRect(x - 13, y - 13, 26, 26);
+      g.fillStyle = '#8e8378';
+      g.fillRect(x - 11, y - 11, 22, 22);
+      const q = Math.floor(p.spin) % 4;
+      g.fillStyle = '#c49a6c';
+      g.fillRect(x - 11 + (q === 1 || q === 2 ? 11 : 0), y - 11 + (q >= 2 ? 11 : 0), 11, 11);
+      g.fillStyle = '#5e564e';
+      g.fillRect(x - 3, y - 3, 6, 6);
+    } else if (p.kind === 'gust') {
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.atan2(p.vy, p.vx));
+      g.globalAlpha = 0.85;
+      g.fillStyle = '#e8f6ff';
+      g.fillRect(-14, -16, 6, 32);
+      g.fillStyle = '#7fe8d8';
+      g.fillRect(-6, -12, 6, 24);
+      g.fillStyle = '#ffffff';
+      g.fillRect(2, -7, 6, 14);
+      g.globalAlpha = 1;
+      g.restore();
     } else if (p.kind === 'ice') {
       g.fillStyle = '#1d1b26';
       g.fillRect(x - 8, y - 3, 16, 6);
@@ -577,13 +668,6 @@ class Run {
       g.fillRect(x - 7, y - 7, 14, 14);
       g.fillStyle = '#e8f6ff';
       g.fillRect(x - 5, y - 5, 4, 4);
-    } else if (p.kind === 'boomerang') {
-      const img = Weapons.icon(Weapons.byId(p.weapon), p.level, 3);
-      g.save();
-      g.translate(x, y);
-      g.rotate(p.spin);
-      g.drawImage(img, -img.width / 2, -img.height / 2);
-      g.restore();
     } else if (p.kind === 'bone') {
       g.save();
       g.translate(x, y);
@@ -636,7 +720,7 @@ class Run {
     const sc = this.scoring;
 
     // Health, shields and coins, top left.
-    drawPanel(g, 10, 10, 262, 80);
+    drawPanel(g, 10, 10, 262, 104);
     drawText(g, 'HP', 22, 20, 10);
     const ratio = pl.health / pl.maxHealth;
     g.fillStyle = '#1d1b26';
@@ -654,6 +738,14 @@ class Run {
     drawText(g, String(pl.coins), 44, 67, 10, '#ffd23f');
     g.drawImage(Art.item('potion', 2), 170, 64);
     drawText(g, `${pl.potions} (CTRL)`, 192, 67, 8, pl.potions ? '#ff8fb0' : '#5a5780');
+    // Level and XP bar, and booster potions.
+    drawText(g, `LV ${pl.level}`, 22, 90, 8, '#7dffb0');
+    g.fillStyle = '#1d1b26';
+    g.fillRect(74, 88, 86, 12);
+    g.fillStyle = '#7dffb0';
+    g.fillRect(76, 90, Math.round(82 * Math.min(1, pl.xp / pl.xpNext)), 8);
+    g.drawImage(Art.item('booster', 2), 170, 86);
+    drawText(g, pl.boost > 0 ? `ON ${Math.ceil(pl.boost)}s` : `${pl.boosters} (SHIFT)`, 192, 90, 8, pl.boost > 0 ? '#ffe14a' : pl.boosters ? '#ffb02e' : '#5a5780');
 
     // Score, top right.
     drawPanel(g, 690, 10, 260, 58);
@@ -697,13 +789,14 @@ class Run {
       g.fillRect(sx + size - 9, sy + size - 9 - i * 6, 4, 4);
     }
     g.globalAlpha = 1;
-    drawText(g, Weapons.label(cur, lv).toUpperCase(), WORLD.W / 2, sy - 16, 8, '#ffe14a', 'center');
+    const dl = pl.dmgUp[cur.id] || 0;
+    drawText(g, Weapons.label(cur, lv).toUpperCase() + (dl ? ` DMG+${dl}` : ''), WORLD.W / 2, sy - 16, 8, '#ffe14a', 'center');
     if (!document.body.classList.contains('touch')) drawText(g, 'ENTER: SHOP', sx + size + 12, sy + 22, 8, '#b9b6d9');
 
     // Runes, bottom left (under the health panel on touch screens, where the stick is).
     const rs = 36;
     let rx = 14;
-    const ry = document.body.classList.contains('touch') ? 112 : WORLD.H - rs - 14;
+    const ry = document.body.classList.contains('touch') ? 124 : WORLD.H - rs - 14;
     const runeList = RUNES.filter(r => this.runes.has(r.id));
     for (const info of runeList) {
       const st = this.runes.owned[info.id];
@@ -736,10 +829,19 @@ class Run {
 // ---------- Screens and menus ----------
 
 const $ = id => document.getElementById(id);
-const PANELS = { title: 'title', pause: 'pause', shop: 'shop', over: 'over', howto: 'howto' };
+const PANELS = { title: 'title', pause: 'pause', shop: 'shop', over: 'over', howto: 'howto', levelup: 'levelup' };
 const SHOP_COLS = 8;
 // Little particle trails behind some shots.
-const TRAILS = { fire: ['#ffe14a', '#ff7a1a'], snow: ['#e8f6ff'], ice: ['#bfefff', '#ffffff'], water: ['#5cb8ff', '#e8f6ff'] };
+const TRAILS = { fire: ['#ffe14a', '#ff7a1a'], snow: ['#e8f6ff'], water: ['#5cb8ff', '#e8f6ff'], poison: ['#5ce65c', '#9b3fe8'], gust: ['#e8f6ff', '#7fe8d8'], boulder: ['#c49a6c', '#8e8378'] };
+
+function pickStar() {
+  let r = Math.random();
+  for (const s of STARS) {
+    if (r < s.chance) return s;
+    r -= s.chance;
+  }
+  return STARS[0];
+}
 const PREFS_KEY = 'battleman.prefs';
 
 const Game = {
@@ -793,6 +895,68 @@ const Game = {
     Input.endStep(); // so the B that closed the shop doesn't open it again
     this.setState('play');
     Sound.play('pause');
+  },
+
+  // Leveling up pauses the game and shows 3 rewards to pick from.
+  openLevelUp() {
+    if (this.state !== 'play') return;
+    const run = this.run;
+    const pl = run.player;
+    const frees = Shop.freeUpgrades(run);
+    const pool = LEVEL_REWARDS.filter(r => r !== 'free' || frees.length);
+    while (pool.length > 3) pool.splice(Math.floor(Math.random() * pool.length), 1);
+    this.levelChoices = pool.map(kind => {
+      if (kind === 'health') return { kind, name: `+${LEVEL_UP.hp} Max Health`, info: `Max health ${pl.maxHealth} to ${pl.maxHealth + LEVEL_UP.hp}, and heals ${LEVEL_UP.hp}`, icon: () => Art.heart(6) };
+      if (kind === 'attack') return { kind, name: `+${Math.round(LEVEL_UP.attack * 100)}% Attack`, info: 'Every weapon does more damage', icon: () => Weapons.icon(Weapons.byId('sword'), 3, 6) };
+      if (kind === 'booster') return { kind, name: 'Booster Potion', info: `Drink with Shift: faster and stronger for ${BOOST.time}s`, icon: () => Art.item('booster', 6) };
+      const it = frees[Math.floor(Math.random() * frees.length)];
+      return { kind, it, name: 'Free: ' + it.name, info: it.info, icon: it.icon };
+    });
+    const box = $('levelCards');
+    box.innerHTML = '';
+    this.levelChoices.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'card lvcard';
+      b.dataset.nav = '';
+      b.dataset.pick = String(i);
+      const img = document.createElement('img');
+      img.src = c.icon().toDataURL();
+      img.alt = '';
+      const name = document.createElement('span');
+      name.className = 'cname';
+      name.textContent = c.name;
+      const info = document.createElement('span');
+      info.className = 'cinfo';
+      info.textContent = c.info;
+      b.append(img, name, info);
+      box.appendChild(b);
+    });
+    $('levelNum').textContent = `LEVEL ${pl.level - pl.pendingLevels + 1}`;
+    this.levelOpened = performance.now();
+    this.setState('levelup');
+    Sound.play('clear');
+  },
+
+  pickLevel(i) {
+    if (this.state !== 'levelup' || performance.now() - this.levelOpened < 350) return;
+    const c = this.levelChoices[i];
+    if (!c) return;
+    const run = this.run;
+    const pl = run.player;
+    if (c.kind === 'health') {
+      pl.maxHealth += LEVEL_UP.hp;
+      pl.heal(LEVEL_UP.hp);
+    } else if (c.kind === 'attack') {
+      pl.attackMult += LEVEL_UP.attack;
+    } else if (c.kind === 'booster') {
+      pl.boosters++;
+    } else {
+      c.it.buy();
+    }
+    pl.pendingLevels--;
+    run.text(pl.x, pl.y - 40, c.name.toUpperCase(), '#7dffb0', 10);
+    Sound.play('buy');
+    this.setState('play');
   },
 
   buy(key) {
@@ -888,6 +1052,11 @@ document.addEventListener('click', e => {
     arrow.blur();
     return;
   }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) {
+    Game.pickLevel(Number(pick.dataset.pick));
+    return;
+  }
   const card = e.target.closest('[data-shop]');
   if (card) {
     Game.nav = Game.navItems().indexOf(card);
@@ -947,6 +1116,7 @@ window.addEventListener('keydown', e => {
     // On the title screen, Enter on the hero or level row starts the game.
     if (el.dataset.cycle) Game.start();
     else if (el.dataset.shop) Game.buy(el.dataset.shop);
+    else if (el.dataset.pick) Game.pickLevel(Number(el.dataset.pick));
     else Game.action(el.dataset.action);
   }
 });

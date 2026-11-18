@@ -63,9 +63,15 @@ html, body {
 body[data-state="title"] #title,
 body[data-state="pause"] #pause,
 body[data-state="over"] #over,
-body[data-state="howto"] #howto { display: flex; }
+body[data-state="howto"] #howto,
+body[data-state="levelup"] #levelup { display: flex; }
 
-#pause, #over, #howto { background: rgba(18, 15, 31, 0.7); }
+#pause, #over, #howto, #levelup { background: rgba(18, 15, 31, 0.7); }
+#levelCards { display: flex; gap: 16px; }
+.card.lvcard { width: 200px; height: 180px; gap: 10px; padding: 14px 10px; }
+.card.lvcard img { width: 56px; height: 56px; }
+.card.lvcard .cname { font-size: 10px; }
+.card.lvcard .cinfo { font-size: 8px; }
 
 h1, h2, h3 { margin: 0; font-weight: normal; }
 h2 { font-size: 28px; color: var(--edge); text-shadow: 3px 3px 0 var(--ink); }

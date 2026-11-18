@@ -1,18 +1,31 @@
-// Pets bought in the shop follow the player and attack on their own.
+// Pets bought in the shop follow the player and attack on their own. Only 3 can go into battle at once.
 // The fire fox shoots fireballs, the ice yeti throws snowballs that slow enemies,
-// the earth dog runs in and bites, the water turtle blasts enemies back,
-// and the lightning hawk zaps several enemies at once.
+// the earth dog rolls boulders, the water turtle blasts enemies back,
+// the lightning hawk zaps several enemies at once, the poison snake poisons enemies,
+// and the air horse sends gusts of wind that blow enemies away.
 const PET_TYPES = {
   fox: { name: 'Fire Fox', cost: 500, desc: 'Shoots fireballs', range: 300, cooldown: 0.8, dmg: 8, speed: 240 },
   yeti: { name: 'Ice Yeti', cost: 750, desc: 'Snowballs slow enemies', range: 280, cooldown: 1.3, dmg: 12, speed: 200 },
-  dog: { name: 'Earth Dog', cost: 600, desc: 'Runs in and bites', range: 260, cooldown: 0.7, dmg: 14, speed: 300 },
+  dog: { name: 'Earth Dog', cost: 600, desc: 'Rolls boulders through enemies', range: 320, cooldown: 1.4, dmg: 16, speed: 260 },
   turtle: { name: 'Water Turtle', cost: 650, desc: 'Water blasts push enemies back', range: 280, cooldown: 1.1, dmg: 10, speed: 160 },
   hawk: { name: 'Lightning Hawk', cost: 900, desc: 'Zaps 3 enemies at once', range: 340, cooldown: 1.5, dmg: 8, speed: 320, chain: 3 },
+  snake: { name: 'Poison Snake', cost: 700, desc: 'Poison hurts enemies over time', range: 280, cooldown: 1.2, dmg: 6, speed: 220, poison: 4 },
+  horse: { name: 'Air Horse', cost: 850, desc: 'Gusts blow enemies away', range: 300, cooldown: 1.6, dmg: 9, speed: 300 },
 };
-const PET_ORDER = ['fox', 'yeti', 'dog', 'turtle', 'hawk'];
+const PET_ORDER = ['fox', 'yeti', 'dog', 'turtle', 'hawk', 'snake', 'horse'];
+const MAX_PETS = 3; // pets in battle at once
 // Each pet can be upgraded 3 times: more damage and faster attacks.
 const PET_UPGRADE = { cost: [300, 650, 1200], dmg: 0.4, rate: 0.12, max: 3 };
-const PET_SLOTS = [-2.4, 2.4, Math.PI, -1.7, 1.7]; // where each pet trots around the player
+const PET_SLOTS = [-2.4, 2.4, Math.PI]; // where each pet trots around the player
+// What each pet shoots: projectile kind, speed, size, and how far it pushes enemies.
+const PET_SHOTS = {
+  fox: { kind: 'fire', speed: 420, r: 7, knock: 1, sound: 'fire' },
+  yeti: { kind: 'snow', speed: 420, r: 7, knock: 1, sound: 'snow' },
+  turtle: { kind: 'water', speed: 420, r: 9, knock: 3, sound: 'water' },
+  snake: { kind: 'poison', speed: 400, r: 7, knock: 0.3, sound: 'snow' },
+  dog: { kind: 'boulder', speed: 280, r: 13, knock: 1.5, sound: 'smash', pierce: true },
+  horse: { kind: 'gust', speed: 380, r: 18, knock: 5, sound: 'whoosh', pierce: true },
+};
 
 class Pet {
   constructor(type, slot, player) {
@@ -43,34 +56,25 @@ class Pet {
       if (d < bestD) { best = e; bestD = d; }
     }
 
-    let gx, gy;
-    if (this.type === 'dog' && best && this.cd <= 0) {
-      gx = best.x; gy = best.y;
-      if (bestD < best.r + 14) {
-        run.damageEnemy(best, this.dmg, (best.x - this.x) / (bestD || 1), (best.y - this.y) / (bestD || 1));
-        run.burst(best.x, best.y, ['#c49a6c', '#7ed957'], 6, 90, 4);
-        this.cd = this.cooldown;
-        Sound.play('bite');
-      }
-    } else {
-      const a = PET_SLOTS[this.slot % PET_SLOTS.length];
-      gx = p.x + Math.cos(a) * 50;
-      gy = p.y + Math.sin(a) * 34 + 6;
-      if (best && this.cd <= 0 && this.type !== 'dog') {
-        this.cd = this.cooldown;
-        if (this.type === 'hawk') {
-          run.zap(this.x, this.y - 22, this.info.chain, this.dmg, this.info.range);
-          Sound.play('zap');
-        } else {
-          const dx = best.x - this.x, dy = best.y - this.y, d = Math.hypot(dx, dy) || 1;
-          const kind = { fox: 'fire', yeti: 'snow', turtle: 'water' }[this.type];
-          run.projectiles.push({
-            owner: 'player', kind, x: this.x, y: this.y - 4,
-            vx: (dx / d) * 420, vy: (dy / d) * 420, life: 1.2, dmg: this.dmg, r: kind === 'water' ? 9 : 7,
-            slow: kind === 'snow', knock: kind === 'water' ? 3 : 1,
-          });
-          Sound.play({ fire: 'fire', snow: 'snow', water: 'water' }[kind]);
-        }
+    const a = PET_SLOTS[this.slot % PET_SLOTS.length];
+    const gx = p.x + Math.cos(a) * 50;
+    const gy = p.y + Math.sin(a) * 34 + 6;
+    if (best && this.cd <= 0) {
+      this.cd = this.cooldown;
+      if (this.type === 'hawk') {
+        run.zap(this.x, this.y - 22, this.info.chain, this.dmg, this.info.range);
+        Sound.play('zap');
+      } else {
+        const s = PET_SHOTS[this.type];
+        const dx = best.x - this.x, dy = best.y - this.y, d = Math.hypot(dx, dy) || 1;
+        run.projectiles.push({
+          owner: 'player', kind: s.kind, x: this.x, y: this.y - 4,
+          vx: (dx / d) * s.speed, vy: (dy / d) * s.speed, life: this.info.range / s.speed + 0.3, dmg: this.dmg, r: s.r,
+          slow: s.kind === 'snow', knock: s.knock, spin: 0,
+          poison: this.info.poison || 0, pierce: !!s.pierce, hit: s.pierce ? new Set() : null,
+        });
+        if (this.type === 'dog') run.burst(this.x, this.y + 8, ['#c49a6c', '#8e8378'], 6, 80, 4);
+        Sound.play(s.sound);
       }
     }
 
@@ -81,18 +85,23 @@ class Pet {
       this.y += (dy / d) * sp * dt;
       if (Math.abs(dx) > 2) this.flip = dx < 0;
     }
+    if (best) this.flip = best.x < this.x;
     this.x = Math.max(WORLD.x0, Math.min(WORLD.x1, this.x));
     this.y = Math.max(WORLD.y0, Math.min(WORLD.y1, this.y));
   }
 
   draw(g) {
     const img = Art.pet(this.type, this.flip);
-    // The hawk flies above the ground; the others hop along.
-    const hop = this.type === 'hawk'
-      ? Math.round(-22 + Math.sin(this.t * 4) * 4)
-      : Math.round(Math.abs(Math.sin(this.t * (this.type === 'turtle' ? 5 : 9))) * -3);
+    // The hawk and the horse fly above the ground; the others hop along.
+    let hop;
+    if (this.type === 'hawk') hop = Math.round(-22 + Math.sin(this.t * 4) * 4);
+    else if (this.type === 'horse') hop = Math.round(-12 + Math.sin(this.t * 3) * 3);
+    else if (this.type === 'snake') hop = 0;
+    else hop = Math.round(Math.abs(Math.sin(this.t * (this.type === 'turtle' ? 5 : 9))) * -3);
     const top = Math.round(this.y - img.height / 2 + hop);
-    g.drawImage(img, Math.round(this.x - img.width / 2), top);
+    // The snake slithers side to side.
+    const wig = this.type === 'snake' ? Math.round(Math.sin(this.t * 8) * 2) : 0;
+    g.drawImage(img, Math.round(this.x - img.width / 2) + wig, top);
     if (this.type === 'fox' && Math.random() < 0.3) {
       // little flames off the tail
       const tx = this.flip ? this.x + img.width / 2 - 4 : this.x - img.width / 2 + 4;
@@ -102,6 +111,11 @@ class Pet {
     if (this.type === 'hawk' && Math.random() < 0.2) {
       g.fillStyle = '#ffe14a';
       g.fillRect(Math.round(this.x + (Math.random() - 0.5) * img.width), Math.round(top + Math.random() * img.height), 3, 3);
+    }
+    if (this.type === 'horse' && Math.random() < 0.3) {
+      // wind swirls under the hooves
+      g.fillStyle = Math.random() < 0.5 ? '#e8f6ff' : '#7fe8d8';
+      g.fillRect(Math.round(this.x + (Math.random() - 0.5) * img.width), Math.round(top + img.height + 2), 6, 2);
     }
     // Upgrade stars above the pet.
     for (let i = 0; i < this.level; i++) {

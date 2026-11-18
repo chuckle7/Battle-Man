@@ -1,5 +1,9 @@
-// The player: movement, health, shields, armor, the weapon in hand, potions and attacks.
-const MAX_POTIONS = 5;
+// The player: movement, health, shields, armor, the weapon in hand, potions, levels and attacks.
+// Health potions have no limit. Booster potions (Shift) make you faster and stronger for a while.
+const BOOST = { time: 15, dmg: 1.5, speed: 1.3, rate: 0.7 };
+// Leveling up: you need more XP for every level. Each level gives a choice of 3 rewards.
+const LEVEL_UP = { hp: 20, attack: 0.15 };
+const xpForLevel = level => 5 + level * 5;
 // Shop armor takes this much off every hit.
 const ARMOR_TIERS = [
   { name: 'No armor', cut: 0, color: null },
@@ -21,7 +25,14 @@ class Player {
     this.shields = 0; // each one blocks a hit, and there is no limit
     this.armor = 0; // index into ARMOR_TIERS
     this.coins = 0;
-    this.potions = 0;
+    this.potions = 0; // no limit
+    this.boosters = 0;
+    this.boost = 0; // seconds of booster potion left
+    this.level = 1;
+    this.xp = 0;
+    this.pendingLevels = 0; // level ups waiting for you to pick a reward
+    this.attackMult = 1; // from level-up rewards
+    this.dmgUp = {}; // weapon id -> Damage upgrades bought
     this.speedLevel = 0;
     this.rateLevel = 0;
     this.chill = 0; // ice arrows slow you down for a moment
@@ -35,8 +46,24 @@ class Player {
     this.walkT = 0;
   }
 
-  get speed() { return this.baseSpeed * (1 + this.speedLevel * 0.1) * (this.chill > 0 ? 0.55 : 1); }
-  get rateMult() { return 1 - this.rateLevel * 0.1; }
+  get speed() { return this.baseSpeed * (1 + this.speedLevel * 0.1) * (this.chill > 0 ? 0.55 : 1) * (this.boost > 0 ? BOOST.speed : 1); }
+  get rateMult() { return (1 - this.rateLevel * 0.1) * (this.boost > 0 ? BOOST.rate : 1); }
+  get xpNext() { return xpForLevel(this.level); }
+
+  weaponDamage(run) {
+    const w = Weapons.byId(this.weapon);
+    return Weapons.damage(w, this.owned[w.id], this.dmgUp[w.id] || 0) * this.attackMult * (this.boost > 0 ? BOOST.dmg : 1) * run.runes.damageMult();
+  }
+
+  gainXp(n, run) {
+    this.xp += n;
+    while (this.xp >= this.xpNext) {
+      this.xp -= this.xpNext;
+      this.level++;
+      this.pendingLevels++;
+      run.text(this.x, this.y - 50, 'LEVEL UP!', '#7dffb0', 12);
+    }
+  }
 
   update(dt, run) {
     const m = Input.move();
@@ -52,6 +79,11 @@ class Player {
     this.y = Math.max(WORLD.y0, Math.min(WORLD.y1, this.y));
 
     if (Input.wasPressed('ControlLeft') || Input.wasPressed('ControlRight')) this.drinkPotion(run);
+    if (Input.wasPressed('ShiftLeft') || Input.wasPressed('ShiftRight')) this.drinkBooster(run);
+    this.boost -= dt;
+    if (this.boost > 0 && Math.random() < 0.25) {
+      run.particles.push({ x: this.x + (Math.random() - 0.5) * 26, y: this.y + 8, vx: 0, vy: -60, life: 0.3, size: 4, color: Math.random() < 0.5 ? '#ffb02e' : '#ffffff' });
+    }
 
     this.chill -= dt;
     if (this.chill > 0 && Math.random() < 0.3) {
@@ -82,13 +114,21 @@ class Player {
     Sound.play('heal');
   }
 
-  boomerangOut(run) {
-    return run.projectiles.some(p => p.kind === 'boomerang');
+  drinkBooster(run) {
+    if (!this.boosters) {
+      run.text(this.x, this.y - 40, 'NO BOOSTERS', '#d9d6f0', 8);
+      return;
+    }
+    this.boosters--;
+    this.boost = BOOST.time;
+    run.banner('BOOSTED!', 'FASTER AND STRONGER');
+    run.burst(this.x, this.y, ['#ffb02e', '#ffffff', '#ffe14a'], 18, 160, 5);
+    Sound.play('rune');
   }
 
   attack(run) {
     const w = Weapons.byId(this.weapon);
-    const dmg = Weapons.damage(w, this.owned[w.id]) * run.runes.damageMult();
+    const dmg = this.weaponDamage(run);
     const fx = this.facing.x, fy = this.facing.y;
     this.cooldown = w.cooldown * this.rateMult * run.runes.rateMult();
 
@@ -99,10 +139,10 @@ class Player {
         x: this.x + fx * 20, y: this.y + 4 + fy * 20,
         vx: fx * w.projSpeed, vy: fy * w.projSpeed,
         life: w.range / w.projSpeed, dmg, r: kind === 'arrow' ? 5 : kind === 'bomb' ? 8 : 7,
-        blast: w.blast, freeze: w.freeze,
+        blast: w.blast,
       });
       this.swing = { t: 0, dur: 0.1 };
-      Sound.play({ fire: 'fire', bomb: 'throw', ice: 'freeze', arrow: 'bow' }[kind]);
+      Sound.play({ fire: 'fire', bomb: 'throw', arrow: 'bow' }[kind]);
       return;
     }
 
@@ -113,21 +153,7 @@ class Player {
       return;
     }
 
-    if (w.type === 'boomerang') {
-      // Only one boomerang flies at a time. It hurts on the way out and on the way back.
-      if (this.boomerangOut(run)) { this.cooldown = 0.05; return; }
-      run.projectiles.push({
-        owner: 'player', kind: 'boomerang', weapon: w.id, level: this.owned[w.id],
-        x: this.x + fx * 20, y: this.y + 4 + fy * 20,
-        vx: fx * w.projSpeed, vy: fy * w.projSpeed, speed: w.projSpeed,
-        out: w.range / w.projSpeed, t: 0, back: false, hit: new Set(), spin: 0,
-        life: 6, dmg, r: 14,
-      });
-      Sound.play('throw');
-      return;
-    }
-
-    this.swing = { t: 0, dur: w.id === 'spear' ? 0.18 : w.id === 'whip' ? 0.24 : w.id === 'axe' ? 0.22 : 0.16 };
+    this.swing = { t: 0, dur: w.id === 'spear' ? 0.18 : w.id === 'axe' ? 0.22 : 0.16 };
     for (const e of run.enemies) {
       if (e.dead) continue;
       const dx = e.x - this.x, dy = e.y - this.y;
@@ -139,7 +165,7 @@ class Player {
       }
       run.damageEnemy(e, dmg, d ? dx / d : fx, d ? dy / d : fy);
     }
-    Sound.play(w.id === 'mace' || w.id === 'axe' ? 'smash' : w.id === 'whip' ? 'whip' : 'swing');
+    Sound.play(w.id === 'mace' || w.id === 'axe' ? 'smash' : 'swing');
   }
 
   // Returns true when the hit landed (false while blinking after a previous hit).
@@ -221,7 +247,6 @@ class Player {
 
   drawWeapon(g, run) {
     const w = Weapons.byId(this.weapon);
-    if (w.type === 'boomerang' && this.boomerangOut(run)) return; // it's flying
     const icon = Weapons.icon(w, this.owned[w.id]);
     const base = Math.atan2(this.facing.y, this.facing.x);
     let ang = base;
@@ -229,11 +254,10 @@ class Player {
     if (this.swing) {
       const p = this.swing.t / this.swing.dur;
       if (w.id === 'spear') dist = 20 + Math.sin(p * Math.PI) * 44;
-      else if (w.id === 'whip') this.drawLash(g, base, p, w.range);
       else if (w.type === 'melee') ang = base - 1.1 + 2.2 * p;
       else dist = 20 - Math.sin(p * Math.PI) * 4;
 
-      if (w.type === 'melee' && w.id !== 'spear' && w.id !== 'whip') {
+      if (w.type === 'melee' && w.id !== 'spear') {
         g.strokeStyle = 'rgba(255, 255, 255, 0.7)';
         g.lineWidth = w.id === 'mace' || w.id === 'axe' ? 8 : 5;
         g.beginPath();
@@ -246,24 +270,5 @@ class Player {
     g.rotate(w.id === 'bow' ? ang : w.id === 'bombs' ? 0 : ang + Math.PI / 4);
     g.drawImage(icon, -icon.width / 2, -icon.height / 2);
     g.restore();
-  }
-
-  // The whip snaps out in a wavy line and back.
-  drawLash(g, base, p, range) {
-    const reach = Math.sin(p * Math.PI) * range;
-    const cx = Math.cos(base), cy = Math.sin(base);
-    const sx = this.x + cx * 20, sy = this.y + 4 + cy * 20;
-    g.strokeStyle = '#4a3426';
-    g.lineWidth = 4;
-    g.beginPath();
-    g.moveTo(sx, sy);
-    for (let i = 1; i <= 10; i++) {
-      const f = i / 10;
-      const wave = Math.sin(f * 9 - p * 12) * 8 * (1 - f * 0.5);
-      g.lineTo(sx + cx * reach * f - cy * wave, sy + cy * reach * f + cx * wave);
-    }
-    g.stroke();
-    g.fillStyle = '#ffe14a';
-    g.fillRect(Math.round(sx + cx * reach - 3), Math.round(sy + cy * reach - 3), 6, 6);
   }
 }
