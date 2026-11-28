@@ -60,9 +60,8 @@ const Shop = (() => {
     list.push(levelItem('speed', 'boots', 'Speed', p.speedLevel, SHOP.speed, '+10% speed', () => { p.speedLevel++; }));
     list.push(levelItem('rate', 'bolt', 'Fire Rate', p.rateLevel, SHOP.rate, 'Attack 10% faster', () => { p.rateLevel++; }));
 
-    // Pets: buy them, then upgrade each one 3 times. Only 3 go into battle;
-    // taking a 4th one sends home the one that has been out the longest.
-    const swap = run.pets.length >= MAX_PETS ? ` Swaps out ${run.pets[0].info.name}.` : '';
+    // Pets: buy them, then upgrade each one 3 times. Every pet you buy joins your team.
+    const swap = '';
     PET_ORDER.forEach(id => {
       const pt = PET_TYPES[id];
       const pet = run.petsOwned[id];

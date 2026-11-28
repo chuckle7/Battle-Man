@@ -10,9 +10,13 @@ const ENEMY_TYPES = {
   icezombie: { hp: 30, speed: 50, r: 15, points: 150, coins: 15, touch: 3 }, // touching one slows you down
   lavaskeleton: { hp: 30, speed: 75, r: 14, points: 200, coins: 22, touch: 2 }, // shoots fireballs
   healer: { hp: 30, speed: 65, r: 14, points: 300, coins: 30, touch: 1 }, // heals the mobs around it
+  dirtzombie: { hp: 30, speed: 60, r: 15, points: 200, coins: 18, touch: 4 }, // digs under the ground and pops up next to you
   blaze: { hp: 40, speed: 70, r: 15, points: 300, coins: 30, touch: 3, shadow: 34 }, // floats and shoots fireball volleys
   boss: { hp: 300, speed: 70, r: 38, points: 1000, coins: 200, touch: 10, boss: true, shadow: 44 },
   skelboss: { hp: 280, speed: 85, r: 34, points: 1200, coins: 250, touch: 8, boss: true, shadow: 46 },
+  giantslime: { hp: 340, speed: 65, r: 42, points: 1300, coins: 260, touch: 10, boss: true, shadow: 30 },
+  giantlavaskel: { hp: 300, speed: 80, r: 34, points: 1400, coins: 280, touch: 8, boss: true, shadow: 46 },
+  giantlavazombie: { hp: 380, speed: 60, r: 40, points: 1500, coins: 300, touch: 12, boss: true, shadow: 48 },
   dragon: { hp: 2500, speed: 160, r: 52, points: 10000, coins: 2000, touch: 15, boss: true, shadow: 70 },
 };
 
@@ -22,6 +26,13 @@ const BONE_DAMAGE = 5;
 const ROCK_DAMAGE = 10;
 const FIRE_DAMAGE = 8;
 const LAVA_BALL_DAMAGE = 4;
+const LAVA_ARROW_DAMAGE = 3; // lava skeleton arrows follow you
+const LAVA_ARROW_TURN = 2.2; // how fast they turn toward you, in radians per second
+const SLIME_BALL_DAMAGE = 8;
+const DIRT_DAMAGE = 3;
+const DIG = { walk: 3.5, under: 1.6 }; // dirt zombies walk, then dig under for a while
+// Lava holes left by lava zombies shoot lava balls into the sky. They land near you and do 10 damage.
+const SKY_LAVA = { chance: 0.6, dmg: 10, fly: 1.3, r: 26, reach: 120 };
 const BLAZE_FIRE_DAMAGE = 3;
 const LAVA = { every: 1.1, life: 3.5, r: 18, dmg: 3 }; // lava zombie puddles
 const HEAL = { every: 3, range: 170, mob: 0.3, boss: 0.03 }; // healers heal this much of max health
@@ -56,6 +67,8 @@ class Enemy {
     this.lavaT = LAVA.every;
     this.healCd = HEAL.every;
     this.volley = 0; // blaze fireballs left in this volley
+    this.digT = DIG.walk * (0.6 + Math.random() * 0.8); // dirt zombies: time until the next dig
+    this.under = 0; // seconds left under the ground (can't be hurt)
     this.poison = 0; // seconds of poison left (from the snake pet)
     this.poisonDps = 0;
     this.poisonT = 0;
@@ -63,7 +76,9 @@ class Enemy {
       this.bossIndex = bossIndex;
       this.level = Math.min(4, bossIndex);
       this.look = Math.floor(bossIndex / 2);
+      const GIANTS = { giantslime: 'Giant Slime', giantlavaskel: 'Giant Lava Skeleton', giantlavazombie: 'Giant Lava Zombie' };
       if (type === 'dragon') this.name = 'Void Dragon';
+      else if (GIANTS[type]) this.name = GIANTS[type];
       else if (type === 'skelboss') this.name = Art.SKEL_BOSSES[this.look % Art.SKEL_BOSSES.length].name;
       else this.name = Art.BOSSES[this.look % Art.BOSSES.length].name;
       this.attackCd = 2.5 + Math.random();
@@ -106,11 +121,10 @@ class Enemy {
         break;
       case 'lavazombie':
         v = { vx: ux * speed, vy: uy * speed };
-        this.lavaT -= dt;
-        if (this.lavaT <= 0) {
-          this.lavaT = LAVA.every;
-          run.hazards.push({ x: this.x, y: this.y + 10, life: LAVA.life, r: LAVA.r, dmg: LAVA.dmg * this.dmg });
-        }
+        this.dropLava(dt, run, LAVA.every, LAVA.r, 10);
+        break;
+      case 'dirtzombie':
+        v = this.updateDigger(dt, run, ux, uy, speed);
         break;
       case 'slime': case 'minislime': {
         // Slimes hop: fast at the start of a hop, still in between.
@@ -132,6 +146,9 @@ class Enemy {
       case 'boss': v = this.updateBoss(dt, run, ux, uy, speed); break;
       case 'skelboss': v = this.updateSkelBoss(dt, run, d, ux, uy, speed); break;
       case 'dragon': v = this.updateDragon(dt, run, ux, uy, speed); break;
+      case 'giantslime': v = this.updateGiantSlime(dt, run, ux, uy, speed); break;
+      case 'giantlavaskel': v = this.updateGiantLavaSkel(dt, run, d, ux, uy, speed); break;
+      case 'giantlavazombie': v = this.updateGiantLavaZombie(dt, run, ux, uy, speed); break;
     }
 
     const decay = Math.pow(0.002, dt);
@@ -143,7 +160,7 @@ class Enemy {
     this.y = Math.max(WORLD.y0, Math.min(WORLD.y1, this.y));
     if (Math.abs(v.vx) > 4) this.flip = v.vx < 0;
 
-    if (this.touch && d < this.r + p.r - 2 && p.hurt(this.touch * this.dmg, run) && this.type === 'icezombie') p.chill = 1.6;
+    if (this.touch && this.under <= 0 && d < this.r + p.r - 2 && p.hurt(this.touch * this.dmg, run) && this.type === 'icezombie') p.chill = 1.6;
   }
 
   shoot(run, kind, ang, speed, dmg, extra = {}) {
@@ -173,7 +190,7 @@ class Enemy {
       const ang = Math.atan2(uy, ux);
       const sp = 260 * run.diff.speed;
       if (t === 'iceskeleton') this.shoot(run, 'icearrow', ang, sp, ICE_ARROW_DAMAGE * this.dmg, { chill: 1.6, life: 2.5 });
-      else if (t === 'lavaskeleton') this.shoot(run, 'lavaball', ang, sp * 0.85, LAVA_BALL_DAMAGE * this.dmg, { life: 2.5, r: 7 });
+      else if (t === 'lavaskeleton') this.shoot(run, 'lavaarrow', ang, sp * 0.8, LAVA_ARROW_DAMAGE * this.dmg, { life: 2.8, r: 5, homing: LAVA_ARROW_TURN });
       else this.shoot(run, 'arrow', ang, sp, ARROW_DAMAGE * this.dmg, { life: 2.5, r: 5 });
       Sound.play(t === 'lavaskeleton' ? 'fire' : 'enemyShot');
     }
@@ -198,6 +215,38 @@ class Enemy {
       run.burst(this.x, this.y - 20, ['#7dffb0', '#5ce65c', '#ffffff'], 14, 110, 5);
       Sound.play('heal');
     }
+  }
+
+  // Lava zombies leave lava holes behind them. Some holes shoot a lava ball into the sky.
+  dropLava(dt, run, every, r, yOff) {
+    this.lavaT -= dt;
+    if (this.lavaT > 0) return;
+    this.lavaT = every;
+    const spit = Math.random() < SKY_LAVA.chance ? 0.6 + Math.random() * 1.8 : null;
+    run.hazards.push({ x: this.x, y: this.y + yOff, life: LAVA.life, r, dmg: LAVA.dmg * this.dmg, spit });
+  }
+
+  // Dirt zombies walk for a while, then dig under the ground, sneak up on you and pop out throwing dirt.
+  updateDigger(dt, run, ux, uy, speed) {
+    if (this.under > 0) {
+      this.under -= dt;
+      if (Math.random() < 0.4) run.particles.push({ x: this.x + (Math.random() - 0.5) * 24, y: this.y + 14, vx: (Math.random() - 0.5) * 60, vy: -60, life: 0.3, size: 4, color: Math.random() < 0.5 ? '#8a5a2b' : '#5a3d22' });
+      if (this.under <= 0) {
+        this.digT = DIG.walk * (0.7 + Math.random() * 0.6);
+        run.burst(this.x, this.y + 10, ['#8a5a2b', '#5a3d22', '#b08350'], 16, 160, 6);
+        const off = Math.random() * Math.PI;
+        for (let i = 0; i < 6; i++) this.shoot(run, 'dirt', off + (i / 6) * Math.PI * 2, 220, DIRT_DAMAGE * this.dmg, { life: 0.9 });
+        Sound.play('dig');
+      }
+      return { vx: ux * speed * 2.4, vy: uy * speed * 2.4 };
+    }
+    this.digT -= dt;
+    if (this.digT <= 0) {
+      this.under = DIG.under;
+      run.burst(this.x, this.y + 10, ['#8a5a2b', '#5a3d22'], 10, 100, 5);
+      Sound.play('dig');
+    }
+    return { vx: ux * speed, vy: uy * speed };
   }
 
   // Blazes shoot three fireballs in a row, then wait.
@@ -297,6 +346,96 @@ class Enemy {
     return { vx, vy };
   }
 
+  // The Giant Slime hops at you, splats slime all around, spits slime and calls slimes.
+  updateGiantSlime(dt, run, ux, uy, speed) {
+    this.attackCd -= dt;
+    if (this.attackCd <= 0) {
+      const level = this.level;
+      this.attackCd = 3 - level * 0.3;
+      const move = ['splat', 'spit', 'summon'][this.attackNum++ % 3];
+      const base = Math.atan2(uy, ux);
+      if (move === 'splat') {
+        const n = 14 + level * 2;
+        const off = Math.random() * Math.PI;
+        for (let i = 0; i < n; i++) this.shoot(run, 'slimeball', off + (i / n) * Math.PI * 2, 210, SLIME_BALL_DAMAGE * this.dmg, { r: 8 });
+        run.shake = 8;
+        Sound.play('splat');
+      } else if (move === 'spit') {
+        for (let i = 0; i < 5 + level; i++) this.shoot(run, 'slimeball', base + (i / (4 + level) - 0.5) * 0.9, 280, SLIME_BALL_DAMAGE * this.dmg, { r: 8 });
+        Sound.play('splat');
+      } else {
+        const n = 2 + level;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          run.spawnEnemy('slime', this.x + Math.cos(a) * 80, this.y + Math.sin(a) * 50);
+        }
+        Sound.play('boss');
+      }
+    }
+    const hop = Math.max(0, Math.sin(this.t * 3));
+    return { vx: ux * speed * hop * 2, vy: uy * speed * hop * 2 };
+  }
+
+  // The Giant Lava Skeleton keeps away and shoots lava arrows that follow you.
+  updateGiantLavaSkel(dt, run, d, ux, uy, speed) {
+    const v = this.keepAway(dt, d, ux, uy, speed, 320, 200);
+    this.attackCd -= dt;
+    if (this.attackCd <= 0) {
+      const level = this.level;
+      this.attackCd = 2.8 - level * 0.25;
+      const move = ['arrows', 'ring', 'summon'][this.attackNum++ % 3];
+      const base = Math.atan2(uy, ux);
+      if (move === 'arrows') {
+        const n = 4 + level;
+        for (let i = 0; i < n; i++) this.shoot(run, 'lavaarrow', base + (i / (n - 1) - 0.5) * 1.6, 240 * run.diff.speed, BONE_DAMAGE * this.dmg, { r: 6, life: 3.2, homing: LAVA_ARROW_TURN });
+        Sound.play('bow');
+      } else if (move === 'ring') {
+        const n = 14 + level * 2;
+        for (let i = 0; i < n; i++) this.shoot(run, 'lavaball', base + (i / n) * Math.PI * 2, 220, FIRE_DAMAGE * this.dmg, { r: 7 });
+        run.shake = 5;
+        Sound.play('burst');
+      } else {
+        const n = 2 + level;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          run.spawnEnemy('lavaskeleton', this.x + Math.cos(a) * 70, this.y + Math.sin(a) * 50);
+        }
+        Sound.play('boss');
+      }
+    }
+    return v;
+  }
+
+  // The Giant Lava Zombie leaves big lava holes everywhere, charges, and calls lava zombies.
+  updateGiantLavaZombie(dt, run, ux, uy, speed) {
+    this.dropLava(dt, run, 0.55, 30, 30);
+    const c = this.updateCharge(dt, run, ux, uy, 360);
+    if (c) return c;
+    this.attackCd -= dt;
+    if (this.attackCd <= 0) {
+      const level = this.level;
+      this.attackCd = 3.2 - level * 0.3;
+      const move = ['burst', 'charge', 'summon'][this.attackNum++ % 3];
+      if (move === 'burst') {
+        const n = 12 + level * 2;
+        const off = Math.random() * Math.PI;
+        for (let i = 0; i < n; i++) this.shoot(run, 'lavaball', off + (i / n) * Math.PI * 2, 200, FIRE_DAMAGE * this.dmg, { r: 7 });
+        run.shake = 6;
+        Sound.play('burst');
+      } else if (move === 'charge') {
+        this.windup = 0.7;
+      } else {
+        const n = 2 + level;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2;
+          run.spawnEnemy('lavazombie', this.x + Math.cos(a) * 80, this.y + Math.sin(a) * 50);
+        }
+        Sound.play('boss');
+      }
+    }
+    return { vx: ux * speed, vy: uy * speed };
+  }
+
   // The Void Dragon flies loops over the city, breathes fire, dives at you and calls helpers.
   updateDragon(dt, run, ux, uy, speed) {
     const c = this.updateCharge(dt, run, ux, uy, 520);
@@ -341,6 +480,10 @@ class Enemy {
     if (t === 'lavazombie') return Art.lavaZombie(this.flip, flash, Math.floor(this.t * 4) % 2);
     if (t === 'icezombie') return Art.iceZombie(this.flip, flash, Math.floor(this.t * 4) % 2);
     if (t === 'lavaskeleton') return Art.lavaSkeleton(this.flip, flash);
+    if (t === 'dirtzombie') return Art.dirtZombie(this.flip, flash, Math.floor(this.t * 4) % 2);
+    if (t === 'giantslime') return Art.slime(this.flip, flash, 9);
+    if (t === 'giantlavaskel') return Art.lavaSkeleton(this.flip, flash, 6);
+    if (t === 'giantlavazombie') return Art.lavaZombie(this.flip, flash, Math.floor(this.t * 3) % 2, 6);
     if (t === 'healer') return Art.healer(this.flip, flash);
     if (t === 'blaze') return Art.blaze(this.flip, flash);
     if (t === 'skelboss') return Art.skelboss(this.look, this.flip, flash);
@@ -349,10 +492,23 @@ class Enemy {
   }
 
   draw(g) {
+    if (this.under > 0) {
+      // Under the ground: just a moving pile of dirt.
+      const x = Math.round(this.x), y = Math.round(this.y + 10);
+      const w = Math.round(Math.sin(this.t * 14) * 2);
+      g.fillStyle = '#1d1b26';
+      g.fillRect(x - 17, y - 8, 34, 14);
+      g.fillStyle = '#6b4a2a';
+      g.fillRect(x - 15, y - 6 + w, 30, 10);
+      g.fillStyle = '#b08350';
+      g.fillRect(x - 8, y - 9 + w, 16, 6);
+      return;
+    }
     const img = this.sprite(this.flash > 0);
     let sway;
-    if (this.type === 'zombie' || this.type === 'lavazombie' || this.type === 'icezombie') sway = Math.round(Math.sin(this.t * 6) * 2);
+    if (this.type === 'zombie' || this.type === 'lavazombie' || this.type === 'icezombie' || this.type === 'dirtzombie' || this.type === 'giantlavazombie') sway = Math.round(Math.sin(this.t * 6) * 2);
     else if (this.type === 'slime' || this.type === 'minislime') sway = Math.round(-Math.max(0, Math.sin(this.t * 5)) * 8);
+    else if (this.type === 'giantslime') sway = Math.round(-Math.max(0, Math.sin(this.t * 3)) * 18);
     else if (this.type === 'dragon') sway = Math.round(-30 + Math.sin(this.t * 3) * 6);
     else if (this.type === 'blaze') sway = Math.round(-18 + Math.sin(this.t * 3) * 4);
     else if (this.type === 'healer') sway = Math.round(-6 + Math.sin(this.t * 2) * 3);

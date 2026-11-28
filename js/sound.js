@@ -94,6 +94,10 @@ const Sound = (() => {
     rune: () => notes([440, 660, 880, 1320], { type: 'sawtooth', vol: 0.08, dur: 0.12, gap: 0.06 }),
     buy: () => notes([784, 1046, 1318], { vol: 0.1, dur: 0.08, gap: 0.05 }),
     nope: () => tone(160, 0.15, { vol: 0.12 }),
+    gun: () => noise(0.04, { vol: 0.12, freq: 3500 }),
+    punch: () => { noise(0.06, { vol: 0.22, freq: 1200 }); tone(160, 0.06, { vol: 0.1, to: 90 }); },
+    splat: () => { noise(0.2, { vol: 0.25, freq: 700 }); tone(200, 0.15, { type: 'sine', vol: 0.12, to: 80 }); },
+    dig: () => noise(0.18, { vol: 0.2, freq: 500 }),
   };
 
   return {

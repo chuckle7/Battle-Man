@@ -1,17 +1,20 @@
 // Wave and boss scheduling, and the difficulty settings.
 // heart and shield are the chances an enemy drops one. early makes new enemy kinds show up sooner.
 const DIFFICULTY = {
+  supereasy: { id: 'supereasy', label: 'Super Easy', count: 0.5, speed: 0.65, dmg: 0.35, heart: 0.3, shield: 0.24, bossEvery: 10, early: 0 },
   easy: { id: 'easy', label: 'Easy', count: 0.7, speed: 0.8, dmg: 0.6, heart: 0.24, shield: 0.18, bossEvery: 10, early: 0 },
   normal: { id: 'normal', label: 'Normal', count: 1.0, speed: 1.0, dmg: 1.0, heart: 0.2, shield: 0.15, bossEvery: 10, early: 0 },
   hard: { id: 'hard', label: 'Hard', count: 1.4, speed: 1.2, dmg: 1.5, heart: 0.15, shield: 0.12, bossEvery: 10, early: 0 },
   extreme: { id: 'extreme', label: 'Extreme', count: 2.0, speed: 1.4, dmg: 2.5, heart: 0.1, shield: 0.08, bossEvery: 5, early: 1 },
   superextreme: { id: 'superextreme', label: 'Super Extreme', count: 2.6, speed: 1.6, dmg: 3.5, heart: 0.07, shield: 0.06, bossEvery: 5, early: 4 },
 };
-const DIFFICULTY_ORDER = ['easy', 'normal', 'hard', 'extreme', 'superextreme'];
+const DIFFICULTY_ORDER = ['supereasy', 'easy', 'normal', 'hard', 'extreme', 'superextreme'];
 const TRIPLE_BOSS_EVERY = 100;
 const DRAGON_EVERY = 250;
 const ICE_SKELETON_EVERY = 10; // on top of the mix, one more ice skeleton per wave for every 10 waves
-const BREAK_TIME = 6; // seconds between waves
+const BREAK_TIME = 6;
+// Boss waves take turns between these.
+const BOSS_KINDS = ['boss', 'skelboss', 'giantslime', 'giantlavaskel', 'giantlavazombie']; // seconds between waves
 
 // Enemy kinds after the first waves: [type, first wave, chance per wave, max chance].
 // Ice skeletons can show up in any wave.
@@ -19,6 +22,7 @@ const MIX = [
   ['iceskeleton', 1, 0.03, 0.06],
   ['skeleton', 2, 0.06, 0.18],
   ['slime', 3, 0.05, 0.12],
+  ['dirtzombie', 3, 0.04, 0.1],
   ['icezombie', 4, 0.04, 0.12],
   ['lavazombie', 5, 0.03, 0.1],
   ['lavaskeleton', 6, 0.025, 0.08],
@@ -78,11 +82,11 @@ class Waves {
       Sound.play('roar');
       return;
     }
-    // Every 100th wave brings three bosses at once. Regular and skeleton bosses take turns.
+    // Every 100th wave brings three bosses at once. The kinds of bosses take turns.
     const n = this.wave % TRIPLE_BOSS_EVERY === 0 ? 3 : 1;
     for (let i = 0; i < n; i++) {
       const x = n === 1 ? WORLD.W / 2 : WORLD.W * (0.25 + i * 0.25);
-      const type = this.bossCount % 2 ? 'skelboss' : 'boss';
+      const type = BOSS_KINDS[this.bossCount % BOSS_KINDS.length];
       this.bosses.push(run.spawnEnemy(type, x, WORLD.y0 + 30, this.bossCount++));
     }
     if (n === 1) run.banner(`${this.bosses[0].name.toUpperCase()}!`, `BOSS WAVE ${this.wave}`);

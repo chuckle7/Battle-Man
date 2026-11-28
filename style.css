@@ -64,9 +64,19 @@ body[data-state="title"] #title,
 body[data-state="pause"] #pause,
 body[data-state="over"] #over,
 body[data-state="howto"] #howto,
-body[data-state="levelup"] #levelup { display: flex; }
+body[data-state="levelup"] #levelup,
+body[data-state="maker"] #maker { display: flex; }
 
-#pause, #over, #howto, #levelup { background: rgba(18, 15, 31, 0.7); }
+#pause, #over, #howto, #levelup, #maker { background: rgba(18, 15, 31, 0.7); }
+
+/* Skin maker */
+.maker-body { display: flex; gap: 24px; align-items: center; }
+#makerPreview { width: 192px; height: 192px; image-rendering: pixelated; background: var(--panel); border: 3px solid var(--ink); }
+.maker-rows { display: flex; flex-direction: column; gap: 6px; }
+.row.selector.mk { padding: 4px 8px; }
+.mk-label { width: 110px; font-size: 9px; color: var(--muted); text-align: left; }
+.mk-val { width: 110px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 10px; }
+.mk-val i { display: block; width: 70px; height: 20px; border: 3px solid var(--ink); }
 #levelCards { display: flex; gap: 16px; }
 .card.lvcard { width: 200px; height: 180px; gap: 10px; padding: 14px 10px; }
 .card.lvcard img { width: 56px; height: 56px; }
@@ -174,6 +184,25 @@ button { font-family: var(--font); cursor: pointer; }
   color: var(--muted);
 }
 .hiscore b { font-size: 16px; font-weight: normal; color: #7ff7ff; text-shadow: 2px 2px 0 var(--ink); }
+
+/* Top 3 scores with names. */
+.board { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; min-width: 230px; }
+.board li { display: flex; justify-content: space-between; gap: 14px; font-size: 10px; color: #ffffff; }
+.board li b { font-weight: normal; color: #7ff7ff; }
+.board li.me { color: var(--edge); }
+.board li.empty { color: var(--muted); }
+#overBoard { padding: 10px 14px; background: var(--panel); border: 3px solid var(--ink); }
+.name-entry { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 9px; color: var(--muted); }
+#nameInput {
+  width: 230px;
+  padding: 8px 10px;
+  border: 3px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 12px;
+  outline: 3px solid var(--focus);
+}
 
 .howto ul { list-style: none; margin: 0; padding: 14px; width: 380px; background: var(--panel); border: 3px solid var(--ink); align-items: flex-start; text-align: left; }
 .howto li { font-size: 10px; line-height: 1.7; }
@@ -294,3 +323,5 @@ body[data-state="shop"] #shop { display: flex; }
 .card.hand { border-color: var(--edge); }
 .card.focus, .card:hover { outline-color: var(--focus); }
 
+.hiscore .board { min-width: 150px; gap: 4px; }
+.hiscore .board li { font-size: 8px; }

@@ -273,7 +273,38 @@ const Art = (() => {
   };
 
   // 8x8 icons. Blades point up-right, so a 45 degree turn lines them up with a direction.
+  // The minigun and the crossbow point right instead, and the fist is drawn without turning.
   const ICONS = {
+    minigun: [
+      '........',
+      '..kkkkkk',
+      'hhmmmmmm',
+      'hhkkkkkk',
+      'hhmmmmmm',
+      '.hkkkkkk',
+      '.h......',
+      '........',
+    ],
+    crossbow: [
+      '......h.',
+      '.....sh.',
+      '....s.h.',
+      'wwwwwwmm',
+      '....s.h.',
+      '.....sh.',
+      '......h.',
+      '........',
+    ],
+    fists: [
+      '.kkkkkk.',
+      'kmkmkmmk',
+      'kmmmmmmk',
+      'kwmmmmmk',
+      'kmmmmmmk',
+      '.kmmmmk.',
+      '..kmmk..',
+      '...kk...',
+    ],
     wand: [
       '......y.',
       '.....yfy',
@@ -466,22 +497,78 @@ const Art = (() => {
     ],
   };
 
+  // Hats replace the top three rows of the player sprite.
+  const HATS = {
+    helmet: { name: 'Helmet', rows: ['....kkkkkkkk....', '...khhhhhhhhk...', '...khhhhhhhhk...'] },
+    cap: { name: 'Cap', rows: ['....kkkkkkkk....', '...khhhhhhhhk...', '...khhhhhhhhhhk.'] },
+    crown: { name: 'Crown', rows: ['...khkkhhkkhk...', '...khhhhhhhhk...', '...khhhhhhhhk...'] },
+    hair: { name: 'Hair', rows: ['....kkkkkkkk....', '...khhhhhhhhk...', '...khsssssshk...'] },
+  };
+  const HAT_ORDER = ['helmet', 'cap', 'crown', 'hair'];
+  function playerRows(hat) {
+    const top = (HATS[hat] || HATS.helmet).rows;
+    return top.concat(SPRITES.player.slice(3));
+  }
+
+  // Colors the skin maker can pick from.
+  const SKIN_TONES = ['#f6c79a', '#f1b98b', '#e0b890', '#c98d5e', '#8a5a3c', '#5e3a24'];
+  const CLOTH_COLORS = ['#e8372c', '#ff8a1f', '#ffd23f', '#9be15d', '#2f9e3c', '#2fd0e8', '#1f6fe0', '#2f4b9a',
+    '#a14fe8', '#ff6fae', '#f4f1e6', '#8a5a2b', '#5a5060', '#1d1b26'];
+
+  // Your own skin from the skin maker, saved in this browser.
+  const MY_SKIN_KEY = 'battleman.myskin';
+  const MY_SKIN = { name: 'My Skin', custom: true, hat: 'cap', ver: 0,
+    pick: { hatStyle: 1, hat: 0, skin: 0, shirt: 6, pants: 7, shoes: 13 } };
+  try {
+    const saved = JSON.parse(localStorage.getItem(MY_SKIN_KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      for (const k of Object.keys(MY_SKIN.pick)) if (Number.isInteger(saved[k])) MY_SKIN.pick[k] = saved[k];
+    }
+  } catch (e) { /* storage blocked */ }
+
+  // How many choices each part of the skin maker has.
+  const MAKER_PARTS = {
+    hatStyle: HAT_ORDER.length,
+    hat: CLOTH_COLORS.length,
+    skin: SKIN_TONES.length,
+    shirt: CLOTH_COLORS.length,
+    pants: CLOTH_COLORS.length,
+    shoes: CLOTH_COLORS.length,
+  };
+
+  function applyMySkin() {
+    const k = MY_SKIN.pick;
+    for (const part of Object.keys(MAKER_PARTS)) k[part] = ((k[part] % MAKER_PARTS[part]) + MAKER_PARTS[part]) % MAKER_PARTS[part];
+    MY_SKIN.hat = HAT_ORDER[k.hatStyle];
+    const pants = CLOTH_COLORS[k.pants];
+    MY_SKIN.colors = {
+      h: CLOTH_COLORS[k.hat], s: SKIN_TONES[k.skin], b: CLOTH_COLORS[k.shirt],
+      c: shade(pants, -0.35), p: pants, w: CLOTH_COLORS[k.shoes],
+    };
+    MY_SKIN.ver++;
+  }
+
+  function saveMySkin() {
+    try { localStorage.setItem(MY_SKIN_KEY, JSON.stringify(MY_SKIN.pick)); } catch (e) { /* storage blocked */ }
+  }
+
   // Skins are cosmetic only: h helmet, s skin, b shirt, c belt, p pants, w boots.
   const SKINS = [
     { name: 'Blaze', colors: { h: '#e8372c', s: '#f6c79a', b: '#ff8a1f', c: '#6b3410', p: '#2f4b9a', w: '#3a2414' } },
     { name: 'Tide', colors: { h: '#1f6fe0', s: '#c98d5e', b: '#2fd0e8', c: '#173a7a', p: '#273050', w: '#151a2e' } },
     { name: 'Moss', colors: { h: '#2f9e3c', s: '#8a5a3c', b: '#9be15d', c: '#355e1e', p: '#5a3d22', w: '#2b1d10' } },
-    { name: 'Spark', colors: { h: '#ffd23f', s: '#f1b98b', b: '#a14fe8', c: '#ffd23f', p: '#3b2470', w: '#1e1236' } },
     { name: 'Frost', colors: { h: '#e8f6ff', s: '#f2d5c0', b: '#7ff7ff', c: '#3a7fbf', p: '#2a5fa0', w: '#bfefff' } },
     { name: 'Venom', colors: { h: '#3fbf3f', s: '#e0b890', b: '#9b3fe8', c: '#5ce65c', p: '#2a4a2a', w: '#1a2a1a' } },
     { name: 'Volt', colors: { h: '#ffe14a', s: '#f1c49b', b: '#2f5fff', c: '#ffe14a', p: '#1a2a6a', w: '#111a3a' } },
     { name: 'Gale', colors: { h: '#d0f0e8', s: '#f6d2b0', b: '#9ff0d8', c: '#ffffff', p: '#5fa8a0', w: '#3f7a74' } },
+    MY_SKIN,
   ];
 
   const ZOMBIE = { g: '#6fcf5a', d: '#4c9a3e', e: '#fff36b', t: '#8a5cc4', p: '#4a5a8a' };
   const SKELETON = { o: '#f4f1e6' };
   const ICE_SKELETON = { o: '#a8e4ff' };
   const LAVA_ZOMBIE = { g: '#d8542a', d: '#ffb02e', e: '#ffe14a', t: '#3a2a2a', p: '#2a1a1a' };
+  const DIRT_ZOMBIE = { g: '#b08350', d: '#6b4a2a', e: '#ffe14a', t: '#5a3d22', p: '#3a2a1a' };
   const ICE_ZOMBIE = { g: '#a8e4ff', d: '#e8f6ff', e: '#1f6fe0', t: '#2f5f9a', p: '#1f3f6a' };
   const LAVA_SKELETON = { o: '#ff8a3a' };
   const HEALER = { r: '#f4f1e6', w: '#5ce65c', s: '#9be15d', e: '#1d1b26', h: '#8a5a2b', x: '#7dffb0' };
@@ -584,6 +671,8 @@ const Art = (() => {
     const f = v => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
     return '#' + ((1 << 24) | (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1);
   }
+
+  applyMySkin();
 
   function rng(seed) {
     return () => {
@@ -761,20 +850,30 @@ const Art = (() => {
 
   return {
     SKINS,
+    HATS,
+    HAT_ORDER,
+    MAKER_PARTS,
+    MY_SKIN,
+    applyMySkin,
+    saveMySkin,
     BOSSES,
     SKEL_BOSSES,
     SPRITES,
     LEVELS,
     Smoke,
     background,
-    player: (skin, flip, flash, scale = 3) => get('player', SPRITES.player, SKINS[skin].colors, skin, scale, flip, flash),
+    player: (skin, flip, flash, scale = 3) => {
+      const sk = SKINS[skin];
+      return get('player', playerRows(sk.hat), sk.colors, `${skin}.${sk.ver || 0}`, scale, flip, flash);
+    },
     netherite: flip => get('netherite', SPRITES.player, NETHERITE, 'n', 3, flip),
     zombie: (flip, flash, frame = 0) => get('zombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, ZOMBIE, 'z', 3, flip, flash),
     skeleton: (flip, flash) => get('skeleton', SPRITES.skeleton, SKELETON, 's', 3, flip, flash),
     iceSkeleton: (flip, flash) => get('iceskeleton', SPRITES.skeleton, ICE_SKELETON, 'i', 3, flip, flash),
-    lavaZombie: (flip, flash, frame = 0) => get('lavazombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, LAVA_ZOMBIE, 'lz', 3, flip, flash),
+    lavaZombie: (flip, flash, frame = 0, scale = 3) => get('lavazombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, LAVA_ZOMBIE, 'lz', scale, flip, flash),
     iceZombie: (flip, flash, frame = 0) => get('icezombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, ICE_ZOMBIE, 'iz', 3, flip, flash),
-    lavaSkeleton: (flip, flash) => get('lavaskeleton', SPRITES.skeleton, LAVA_SKELETON, 'ls', 3, flip, flash),
+    lavaSkeleton: (flip, flash, scale = 3) => get('lavaskeleton', SPRITES.skeleton, LAVA_SKELETON, 'ls', scale, flip, flash),
+    dirtZombie: (flip, flash, frame = 0) => get('dirtzombie' + frame, frame ? SPRITES.zombie2 : SPRITES.zombie, DIRT_ZOMBIE, 'dz', 3, flip, flash),
     healer: (flip, flash) => get('healer', SPRITES.healer, HEALER, 'h', 3, flip, flash),
     blaze: (flip, flash) => get('blaze', SPRITES.blaze, BLAZE, 'bz', 3, flip, flash),
     dragon: (flip, flash, frame = 0) => get('dragon' + frame, frame ? SPRITES.dragon2 : SPRITES.dragon, DRAGON, 'd', 5, flip, flash),

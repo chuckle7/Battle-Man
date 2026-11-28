@@ -1,13 +1,13 @@
 // Runes are found by beating bosses (and now and then from other enemies).
-// Each one is used with its key, lasts a few seconds, then needs to recharge.
+// Each one is used with its key (number keys 2 to 6, and M for light), lasts a few seconds, then needs to recharge.
+// key is what the HUD shows; code is the keyboard key that uses it.
 const RUNES = [
-  { id: 'netherite', key: 'Z', name: 'Netherite Skin', desc: 'Take no damage, hit harder', color: '#b48cff', stone: '#3a3340' },
-  { id: 'meteor', key: 'X', name: 'Meteor Rain', desc: 'Meteors smash the enemies', color: '#ff7a1a', stone: '#6b2b1a' },
-  { id: 'freeze', key: 'C', name: 'Time Freeze', desc: 'Enemies and arrows stop', color: '#7ff7ff', stone: '#1f4f7a' },
-  { id: 'shields', key: 'V', name: 'Rune of Shields', desc: 'Get a stack of shields', color: '#5cb8ff', stone: '#23366e' },
-  { id: 'rage', key: 'B', name: 'Rune of Rage', desc: 'Attack twice as fast and hit harder', color: '#ff3b3b', stone: '#5a1a1a' },
-  { id: 'recharge', key: 'N', name: 'Rune of Recharge', desc: 'Your other runes recharge right away', color: '#5ce65c', stone: '#1f4a2a' },
-  { id: 'light', key: 'L', name: 'Rune of Light', desc: 'Light burns enemies around you', color: '#fff3a0', stone: '#6b5a1a' },
+  { id: 'netherite', key: '2', code: 'Digit2', name: 'Netherite Skin', desc: 'Take no damage, hit harder', color: '#b48cff', stone: '#3a3340' },
+  { id: 'meteor', key: '3', code: 'Digit3', name: 'Meteor Rain', desc: 'Meteors smash the enemies', color: '#ff7a1a', stone: '#6b2b1a' },
+  { id: 'shields', key: '4', code: 'Digit4', name: 'Rune of Shields', desc: 'Get a stack of shields', color: '#5cb8ff', stone: '#23366e' },
+  { id: 'rage', key: '5', code: 'Digit5', name: 'Rune of Rage', desc: 'Attack twice as fast and hit harder', color: '#ff3b3b', stone: '#5a1a1a' },
+  { id: 'recharge', key: '6', code: 'Digit6', name: 'Rune of Recharge', desc: 'Your other runes recharge right away', color: '#5ce65c', stone: '#1f4a2a' },
+  { id: 'light', key: 'M', code: 'KeyM', name: 'Rune of Light', desc: 'Light burns enemies around you', color: '#fff3a0', stone: '#6b5a1a' },
 ];
 const RUNE_BASE = { duration: 5, cooldown: 40 };
 const RUNE_UPGRADE = { duration: 2, cooldown: 8, power: 0.4, max: 3 };
@@ -79,7 +79,7 @@ class Runes {
       const r = this.owned[info.id];
       if (!r) continue;
       if (recharge && info.id !== 'recharge' && r.active <= 0) r.cd = 0;
-      if (Input.wasPressed('Key' + info.key)) this.use(info.id, run);
+      if (Input.wasPressed(info.code) || Input.wasPressed('Numpad' + info.key)) this.use(info.id, run);
       if (r.active > 0) r.active -= dt;
       else if (r.cd > 0) r.cd -= dt;
     }

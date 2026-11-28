@@ -17,7 +17,7 @@
 
     <!-- Title screen -->
     <section id="title" class="panel">
-      <div class="hiscore">HIGH SCORE<b id="titleBest">0000000</b></div>
+      <div class="hiscore">TOP SCORES<ol id="titleBoard" class="board"></ol></div>
       <h1 class="logo">BATTLE<span>MAN</span></h1>
       <p class="blink" id="pressStart">PRESS ENTER</p>
 
@@ -41,6 +41,7 @@
 
       <button class="btn big" data-nav data-action="start">START</button>
       <div class="btnrow">
+        <button class="btn" data-nav data-action="maker">SKIN MAKER</button>
         <button class="btn" data-nav data-action="howto">HOW TO PLAY</button>
       </div>
       <p class="hint">UP/DOWN choose &middot; LEFT/RIGHT change &middot; ENTER start</p>
@@ -50,7 +51,7 @@
     <section id="pause" class="panel">
       <h2>PAUSED</h2>
       <button class="btn" data-nav data-action="resume">RESUME (Esc)</button>
-      <button class="btn" data-nav data-action="sound" id="soundBtn">SOUND: ON (M)</button>
+      <button class="btn" data-nav data-action="sound" id="soundBtn">SOUND: ON (1)</button>
       <button class="btn" data-nav data-action="quit">MAIN MENU</button>
     </section>
 
@@ -76,13 +77,39 @@
     <section id="over" class="panel">
       <h2>GAME OVER</h2>
       <p class="final">SCORE<b id="finalScore">0</b></p>
-      <p id="newBest" class="newbest">NEW HIGH SCORE!</p>
-      <p id="bestLine" class="stats"></p>
+      <p id="newBest" class="newbest">NEW TOP 3 SCORE!</p>
       <p class="stats" id="finalStats"></p>
+      <div id="nameEntry" class="name-entry">
+        <label for="nameInput">TYPE YOUR NAME OR NICKNAME</label>
+        <div class="btnrow">
+          <input id="nameInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="NAME">
+          <button class="btn small" data-nav data-action="saveName">SAVE (Enter)</button>
+        </div>
+      </div>
+      <p id="saveLine" class="stats"></p>
+      <ol id="overBoard" class="board"></ol>
       <div class="btnrow">
         <button class="btn" data-nav data-action="again">PLAY AGAIN</button>
         <button class="btn" data-nav data-action="title">MAIN MENU</button>
       </div>
+    </section>
+
+    <!-- Skin maker: build your own hero -->
+    <section id="maker" class="panel">
+      <h2>SKIN MAKER</h2>
+      <div class="maker-body">
+        <canvas id="makerPreview" width="128" height="128"></canvas>
+        <div class="maker-rows">
+          <div class="row selector mk" data-nav data-cycle="mk-hatStyle"><span class="mk-label">HAT</span><button class="arrow" data-step="-1" aria-label="Previous hat">&#9664;</button><span class="mk-val" id="mk-hatStyle"></span><button class="arrow" data-step="1" aria-label="Next hat">&#9654;</button></div>
+          <div class="row selector mk" data-nav data-cycle="mk-hat"><span class="mk-label">HAT COLOR</span><button class="arrow" data-step="-1" aria-label="Previous color">&#9664;</button><span class="mk-val" id="mk-hat"></span><button class="arrow" data-step="1" aria-label="Next color">&#9654;</button></div>
+          <div class="row selector mk" data-nav data-cycle="mk-skin"><span class="mk-label">SKIN</span><button class="arrow" data-step="-1" aria-label="Previous skin color">&#9664;</button><span class="mk-val" id="mk-skin"></span><button class="arrow" data-step="1" aria-label="Next skin color">&#9654;</button></div>
+          <div class="row selector mk" data-nav data-cycle="mk-shirt"><span class="mk-label">SHIRT</span><button class="arrow" data-step="-1" aria-label="Previous shirt">&#9664;</button><span class="mk-val" id="mk-shirt"></span><button class="arrow" data-step="1" aria-label="Next shirt">&#9654;</button></div>
+          <div class="row selector mk" data-nav data-cycle="mk-pants"><span class="mk-label">PANTS</span><button class="arrow" data-step="-1" aria-label="Previous pants">&#9664;</button><span class="mk-val" id="mk-pants"></span><button class="arrow" data-step="1" aria-label="Next pants">&#9654;</button></div>
+          <div class="row selector mk" data-nav data-cycle="mk-shoes"><span class="mk-label">SHOES</span><button class="arrow" data-step="-1" aria-label="Previous shoes">&#9664;</button><span class="mk-val" id="mk-shoes"></span><button class="arrow" data-step="1" aria-label="Next shoes">&#9654;</button></div>
+        </div>
+      </div>
+      <button class="btn" data-nav data-action="makerDone">USE MY SKIN</button>
+      <p class="hint">UP/DOWN choose &middot; LEFT/RIGHT change &middot; Esc back</p>
     </section>
 
     <!-- How to play -->
@@ -93,12 +120,12 @@
           <li><b>Arrows</b> move &middot; <b>Space</b> attack</li>
           <li><b>Enter</b> open the shop</li>
           <li><b>Ctrl</b> health potion &middot; <b>Shift</b> booster</li>
-          <li><b>Z X C V B N L</b> use runes</li>
-          <li><b>Esc</b> pause &middot; <b>M</b> mute</li>
+          <li><b>2 3 4 5 6</b> and <b>M</b> (light) use runes</li>
+          <li><b>Esc</b> pause &middot; <b>1</b> mute</li>
           <li>You hold one weapon. Buy and equip weapons in the shop.</li>
         </ul>
         <ul class="col">
-          <li>Beat enemies for coins and XP. Level up to pick a reward. Up to 3 pets fight with you.</li>
+          <li>Beat enemies for coins and XP. Level up to pick a reward. Every pet you buy fights with you.</li>
           <li>Hearts heal 10. Shields block a hit, and you can stack as many as you find.</li>
           <li>Enemies get stronger every wave. Bosses drop runes.</li>
           <li>Your streak multiplies your points. Grab stars for points and gold bars for coins!</li>
@@ -114,7 +141,7 @@
         <button data-key="Enter">SHOP</button><button data-key="ControlLeft">POTION</button><button data-key="ShiftLeft">BOOST</button>
       </div>
       <div id="rbtns">
-        <button data-key="KeyZ">Z</button><button data-key="KeyX">X</button><button data-key="KeyC">C</button><button data-key="KeyV">V</button><button data-key="KeyB">B</button><button data-key="KeyN">N</button><button data-key="KeyL">L</button>
+        <button data-key="Digit2">2</button><button data-key="Digit3">3</button><button data-key="Digit4">4</button><button data-key="Digit5">5</button><button data-key="Digit6">6</button><button data-key="KeyM">M</button>
       </div>
       <button id="btnAttack">HIT</button>
       <button id="btnPause" aria-label="Pause">II</button>

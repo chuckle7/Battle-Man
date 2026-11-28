@@ -134,15 +134,18 @@ class Player {
 
     if (w.type === 'ranged') {
       const kind = w.shot;
+      // The minigun sprays a little, so its shots don't all go in one line.
+      const a = Math.atan2(fy, fx) + (w.spread ? (Math.random() - 0.5) * w.spread : 0);
+      const ax = Math.cos(a), ay = Math.sin(a);
       run.projectiles.push({
         owner: 'player', kind,
         x: this.x + fx * 20, y: this.y + 4 + fy * 20,
-        vx: fx * w.projSpeed, vy: fy * w.projSpeed,
-        life: w.range / w.projSpeed, dmg, r: kind === 'arrow' ? 5 : kind === 'bomb' ? 8 : 7,
-        blast: w.blast,
+        vx: ax * w.projSpeed, vy: ay * w.projSpeed,
+        life: w.range / w.projSpeed, dmg, r: { arrow: 5, bomb: 8, bullet: 4, xbolt: 6 }[kind] || 7,
+        blast: w.blast, pierce: !!w.pierce, hit: w.pierce ? new Set() : null, knock: kind === 'bullet' ? 0.15 : 1,
       });
-      this.swing = { t: 0, dur: 0.1 };
-      Sound.play({ fire: 'fire', bomb: 'throw', arrow: 'bow' }[kind]);
+      this.swing = { t: 0, dur: kind === 'bullet' ? 0.04 : 0.1 };
+      Sound.play({ fire: 'fire', bomb: 'throw', arrow: 'bow', xbolt: 'bow', bullet: 'gun' }[kind]);
       return;
     }
 
@@ -153,7 +156,7 @@ class Player {
       return;
     }
 
-    this.swing = { t: 0, dur: w.id === 'spear' ? 0.18 : w.id === 'axe' ? 0.22 : 0.16 };
+    this.swing = { t: 0, dur: w.id === 'spear' ? 0.18 : w.id === 'axe' ? 0.22 : w.id === 'fists' ? 0.12 : 0.16 };
     for (const e of run.enemies) {
       if (e.dead) continue;
       const dx = e.x - this.x, dy = e.y - this.y;
@@ -165,7 +168,7 @@ class Player {
       }
       run.damageEnemy(e, dmg, d ? dx / d : fx, d ? dy / d : fy);
     }
-    Sound.play(w.id === 'mace' || w.id === 'axe' ? 'smash' : 'swing');
+    Sound.play(w.id === 'mace' || w.id === 'axe' ? 'smash' : w.id === 'fists' ? 'punch' : 'swing');
   }
 
   // Returns true when the hit landed (false while blinking after a previous hit).
@@ -254,10 +257,11 @@ class Player {
     if (this.swing) {
       const p = this.swing.t / this.swing.dur;
       if (w.id === 'spear') dist = 20 + Math.sin(p * Math.PI) * 44;
+      else if (w.id === 'fists') dist = 20 + Math.sin(p * Math.PI) * 18;
       else if (w.type === 'melee') ang = base - 1.1 + 2.2 * p;
       else dist = 20 - Math.sin(p * Math.PI) * 4;
 
-      if (w.type === 'melee' && w.id !== 'spear') {
+      if (w.type === 'melee' && w.id !== 'spear' && w.id !== 'fists') {
         g.strokeStyle = 'rgba(255, 255, 255, 0.7)';
         g.lineWidth = w.id === 'mace' || w.id === 'axe' ? 8 : 5;
         g.beginPath();
@@ -267,7 +271,13 @@ class Player {
     }
     g.save();
     g.translate(this.x + Math.cos(ang) * dist, this.y + 4 + Math.sin(ang) * dist);
-    g.rotate(w.id === 'bow' ? ang : w.id === 'bombs' ? 0 : ang + Math.PI / 4);
+    if (w.id === 'minigun' || w.id === 'crossbow') {
+      // These point right, so turn them to face the way you look and keep them upright.
+      g.rotate(ang);
+      if (Math.cos(ang) < 0) g.scale(1, -1);
+    } else {
+      g.rotate(w.id === 'bow' ? ang : w.id === 'bombs' || w.id === 'fists' ? 0 : ang + Math.PI / 4);
+    }
     g.drawImage(icon, -icon.width / 2, -icon.height / 2);
     g.restore();
   }

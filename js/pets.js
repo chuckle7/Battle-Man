@@ -1,4 +1,4 @@
-// Pets bought in the shop follow the player and attack on their own. Only 3 can go into battle at once.
+// Pets bought in the shop follow the player and attack on their own. Every pet you buy joins your team.
 // The fire fox shoots fireballs, the ice yeti throws snowballs that slow enemies,
 // the earth dog rolls boulders, the water turtle blasts enemies back,
 // the lightning hawk zaps several enemies at once, the poison snake poisons enemies,
@@ -13,10 +13,11 @@ const PET_TYPES = {
   horse: { name: 'Air Horse', cost: 850, desc: 'Gusts blow enemies away', range: 300, cooldown: 1.6, dmg: 9, speed: 300 },
 };
 const PET_ORDER = ['fox', 'yeti', 'dog', 'turtle', 'hawk', 'snake', 'horse'];
-const MAX_PETS = 3; // pets in battle at once
+const MAX_PETS = PET_ORDER.length; // every pet can be on your team at once
 // Each pet can be upgraded 3 times: more damage and faster attacks.
 const PET_UPGRADE = { cost: [300, 650, 1200], dmg: 0.4, rate: 0.12, max: 3 };
-const PET_SLOTS = [-2.4, 2.4, Math.PI]; // where each pet trots around the player
+// Where each pet trots around the player.
+const PET_SLOTS = [-2.4, 2.4, Math.PI, 0, -1.6, 1.6, -0.7];
 // What each pet shoots: projectile kind, speed, size, and how far it pushes enemies.
 const PET_SHOTS = {
   fox: { kind: 'fire', speed: 420, r: 7, knock: 1, sound: 'fire' },
@@ -57,8 +58,9 @@ class Pet {
     }
 
     const a = PET_SLOTS[this.slot % PET_SLOTS.length];
-    const gx = p.x + Math.cos(a) * 50;
-    const gy = p.y + Math.sin(a) * 34 + 6;
+    const far = this.slot >= 4 ? 1.5 : 1; // the outer ring when the whole team is out
+    const gx = p.x + Math.cos(a) * 50 * far;
+    const gy = p.y + Math.sin(a) * 34 * far + 6;
     if (best && this.cd <= 0) {
       this.cd = this.cooldown;
       if (this.type === 'hawk') {

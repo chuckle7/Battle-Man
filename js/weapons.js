@@ -26,6 +26,9 @@ const Weapons = (() => {
     { id: 'zapwand', name: 'Lightning Wand', desc: 'Shocks 5 enemies at a time', type: 'zap', cooldown: 0.4, damage: 3, range: 300, chain: 5, cost: 400, art: 'wand' },
     { id: 'axe', name: 'Battle Axe', desc: 'Wide, strong swing', type: 'melee', cooldown: 0.75, damage: 26, range: 62, cone: 1.5, tiered: true, cost: 450 },
     { id: 'bombs', name: 'Bombs', desc: 'Big explosions', type: 'ranged', shot: 'bomb', cooldown: 0.9, damage: 30, range: 260, projSpeed: 380, blast: 70, cost: 600 },
+    { id: 'fists', name: 'Iron Fists', desc: 'Super fast punches', type: 'melee', cooldown: 0.16, damage: 7, range: 44, cone: 0.8, cost: 350 },
+    { id: 'crossbow', name: 'Crossbow', desc: 'Bolts go through enemies', type: 'ranged', shot: 'xbolt', cooldown: 0.75, damage: 24, range: 760, projSpeed: 900, pierce: true, cost: 550 },
+    { id: 'minigun', name: 'Minigun', desc: 'Tons of tiny shots', type: 'ranged', shot: 'bullet', cooldown: 0.05, damage: 1.5, range: 520, projSpeed: 950, spread: 0.12, cost: 10000 },
   ];
 
   const byId = id => LIST.find(w => w.id === id);
@@ -42,6 +45,9 @@ const Weapons = (() => {
     if (w.id === 'wand') return { ...base, h: '#9b5de5' };
     if (w.id === 'zapwand') return { ...base, h: '#3b4fb8', f: '#ffe14a', y: '#ffffff' };
     if (w.id === 'bombs') return { ...base, m: '#3b3b4f', w: '#ffffff' };
+    if (w.id === 'fists') return { ...base, m: '#c4ccd4' };
+    if (w.id === 'minigun') return { ...base, h: '#4a3426', m: '#9aa0b5' };
+    if (w.id === 'crossbow') return { ...base, m: '#c4ccd4' };
     return { ...base, h: '#e0902f' };
   }
 

@@ -52,33 +52,57 @@ class Scoring {
   }
 }
 
-// The best score ever, saved in this browser. Shown in the top right of the main menu.
-const Highscore = (() => {
-  const KEY = 'battleman.highscore.v1';
-  const OLD_BOARD = 'battleman.scores.v1'; // the old top 10 list, used once to keep your best score
+// The top 3 scores with names, saved in this browser only. Shown on the main menu and after a game.
+const Leaderboard = (() => {
+  const KEY = 'battleman.leaders.v1';
+  const NAME_KEY = 'battleman.lastname';
+  const OLD_BEST = 'battleman.highscore.v1'; // the old single high score, kept as the first entry
+  const SIZE = 3;
+  const MAX_NAME = 12;
+
+  // Letters, numbers, spaces and a few marks only, so names always fit the pixel font.
+  function cleanName(name) {
+    const n = String(name || '').replace(/[^A-Za-z0-9 _.!?-]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
+    return n || 'PLAYER';
+  }
 
   function read() {
     try {
-      const saved = localStorage.getItem(KEY);
-      if (saved !== null) return Math.max(0, Math.floor(Number(saved)) || 0);
-      const old = JSON.parse(localStorage.getItem(OLD_BOARD) || '[]');
-      const best = Array.isArray(old) ? Math.max(0, ...old.map(e => (e && Number(e.score)) || 0)) : 0;
-      return Math.floor(best) || 0;
+      const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (Array.isArray(saved)) {
+        return saved.filter(e => e && Number.isFinite(Number(e.score)))
+          .map(e => ({ name: cleanName(e.name), score: Math.max(0, Math.floor(Number(e.score))) }))
+          .sort((a, b) => b.score - a.score).slice(0, SIZE);
+      }
+      const old = Math.floor(Number(localStorage.getItem(OLD_BEST))) || 0;
+      return old > 0 ? [{ name: 'PLAYER', score: old }] : [];
     } catch (e) {
-      return 0;
+      return [];
     }
   }
 
-  let best = read();
+  let list = read();
 
   return {
-    get: () => best,
-    // Returns true when this score is a new high score.
-    submit(score) {
-      if (score <= best) return false;
-      best = score;
-      try { localStorage.setItem(KEY, String(best)); } catch (e) { /* storage blocked */ }
-      return true;
+    SIZE,
+    MAX_NAME,
+    top: () => list.slice(),
+    best: () => (list[0] ? list[0].score : 0),
+    // True when this score would make the top 3.
+    qualifies: score => score > 0 && (list.length < SIZE || score > list[list.length - 1].score),
+    lastName() {
+      try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; }
+    },
+    // Adds the score and returns its place (0 is first), or -1 when it didn't make the top 3.
+    add(name, score) {
+      const entry = { name: cleanName(name), score };
+      try { localStorage.setItem(NAME_KEY, entry.name); } catch (e) { /* storage blocked */ }
+      if (!this.qualifies(score)) return -1;
+      list.push(entry);
+      list.sort((a, b) => b.score - a.score);
+      list = list.slice(0, SIZE);
+      try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* storage blocked */ }
+      return list.indexOf(entry);
     },
   };
 })();
